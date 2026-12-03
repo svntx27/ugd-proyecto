@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
     CalendarClock,
     Clock,
@@ -8,11 +8,12 @@ import {
     Building2,
     CheckCircle2,
     Loader2,
+    UserCheck,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/ui/custom-select";
-import { Appointment } from "@/services/appointment.service";
+import { Appointment, Representative } from "@/services/appointment.service";
 
 export interface SlotOption {
     value: string;
@@ -24,9 +25,10 @@ export interface CitaRescheduleModalProps {
     isOpen: boolean;
     appointment: Appointment | null;
     onClose: () => void;
-    onConfirm: (date: string, slot: string) => Promise<void> | void;
+    onConfirm: (date: string, slot: string, representative_id?: number) => Promise<void> | void;
     isSubmitting: boolean;
     slotOptions: SlotOption[];
+    representatives?: Representative[];
     getNormalizedDate: (fecha?: string) => string;
     getNormalizedTime: (hora?: string | number) => string;
 }
@@ -38,25 +40,38 @@ export function CitaRescheduleModal({
     onConfirm,
     isSubmitting,
     slotOptions,
+    representatives = [],
     getNormalizedDate,
     getNormalizedTime,
 }: CitaRescheduleModalProps) {
     const defaultSlot = slotOptions[0]?.value || "08:00";
     const [newDate, setNewDate] = useState("");
     const [newSlot, setNewSlot] = useState(defaultSlot);
+    const [newRepId, setNewRepId] = useState<number | undefined>(undefined);
 
     useEffect(() => {
         if (appointment) {
             setNewDate(getNormalizedDate(appointment.fecha));
             setNewSlot(getNormalizedTime(appointment.hora_inicio) || slotOptions[0]?.value || "08:00");
+            setNewRepId(appointment.representative_id || appointment.lab_id);
         }
     }, [appointment, getNormalizedDate, getNormalizedTime, slotOptions]);
+
+    const repOptions = useMemo(() => {
+        return representatives
+            .filter((rep) => rep.userIsActive !== false) // Solo representantes con cuenta de acceso activa
+            .map((rep) => ({
+                value: String(rep.id),
+                label: `${rep.nombre || rep.name || "Funcionario UGD"} (${rep.title || "Representante"})`,
+                sublabel: rep.estado === "pausado" ? "Atención Interna / Dirección (No visible a estudiantes)" : undefined,
+            }));
+    }, [representatives]);
 
     if (!appointment) return null;
 
     const handleSubmit = () => {
         if (!newDate || !newSlot) return;
-        onConfirm(newDate, newSlot);
+        onConfirm(newDate, newSlot, newRepId);
     };
 
     return (
@@ -127,6 +142,24 @@ export function CitaRescheduleModal({
                             />
                         </div>
                     </div>
+
+                    {repOptions.length > 0 && (
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider flex items-center gap-1.5">
+                                <UserCheck className="w-3.5 h-3.5 text-primary" />
+                                <span>Delegar o Reasignar a Funcionario UGD</span>
+                            </label>
+                            <CustomSelect
+                                value={newRepId ? String(newRepId) : ""}
+                                onChange={(val) => setNewRepId(val ? Number(val) : undefined)}
+                                options={repOptions}
+                                placeholder="Seleccione funcionario asignado..."
+                            />
+                            <p className="text-[11px] text-muted-foreground">
+                                Permite delegar la atención presencial al Director UGD o a otro analista. El estudiante verá al funcionario actualizado en su portal.
+                            </p>
+                        </div>
+                    )}
 
                     <div className="p-3 rounded-xl bg-surface-subtle border border-border text-[11px] text-foreground-muted flex items-center gap-2">
                         <Building2 className="w-3.5 h-3.5 text-primary shrink-0" />

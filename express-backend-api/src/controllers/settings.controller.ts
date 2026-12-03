@@ -3,6 +3,45 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth.middleware";
 import { invalidateSystemStatusCache } from "../lib/system-status";
+import { sseManager } from "../lib/sse";
+
+const PDF_SIGNER_DEFAULTS: Record<string, string> = {
+  pdf_signer_mode: "directory",
+  pdf_signer_rep_id: "",
+  pdf_signer_condition: "TITULAR",
+  pdf_signer_custom_name: "",
+  pdf_signer_custom_title: "Dirección General de Posgrado",
+};
+
+const VALID_SIGNER_MODES = new Set(["directory", "custom", "generic"]);
+const VALID_SIGNER_CONDITIONS = new Set(["TITULAR", "SUBROGANTE", "ENCARGADO"]);
+
+function isPdfSignerKey(key: string): boolean {
+  return key.startsWith("pdf_signer_");
+}
+
+function canManagePdfSigner(roleCode?: string): boolean {
+  return roleCode === "DESARROLLADOR" || roleCode === "DIRECTOR";
+}
+
+function normalizeSettingValue(key: string, rawValue: unknown): string {
+  const strVal = String(rawValue ?? "").trim();
+  if (key === "pdf_signer_mode") {
+    return VALID_SIGNER_MODES.has(strVal) ? strVal : "directory";
+  }
+  if (key === "pdf_signer_condition") {
+    return VALID_SIGNER_CONDITIONS.has(strVal) ? strVal : "TITULAR";
+  }
+  return String(rawValue ?? "");
+}
+
+function buildSettingsMap(list: Array<{ key: string; value: string }>): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const item of list) {
+    if (item?.key) map[item.key] = item.value;
+  }
+  return map;
+}
 
 export async function getSettings(req: Request, res: Response): Promise<void> {
   try {
@@ -22,31 +61,60 @@ export async function updateSetting(req: Request, res: Response): Promise<void> 
     return;
   }
 
+  const settingKey = String(key);
+  const userRole = (req as AuthenticatedRequest).user?.role.code;
+
   // Restricción exclusiva: Solo el rol DESARROLLADOR puede activar/desactivar el modo lockdown
-  if (key === "system_status" && value === "lockdown") {
-    const userRole = (req as AuthenticatedRequest).user?.role.code;
+  if (settingKey === "system_status" && value === "lockdown") {
     if (userRole !== "DESARROLLADOR") {
       res.status(403).json({ error: "Acceso denegado: El modo Mantenimiento Crítico es exclusivo del rol Desarrollador." });
       return;
     }
   }
 
+  // Restricción de Autoridad Firmante PDF: Exclusivo para DESARROLLADOR y DIRECTOR
+  if (isPdfSignerKey(settingKey) && !canManagePdfSigner(userRole)) {
+    res.status(403).json({
+      error: "Acceso denegado: Solo Dirección UGD o Desarrollador pueden modificar la Autoridad Firmante de documentos oficiales.",
+    });
+    return;
+  }
+
+  const normalizedValue = normalizeSettingValue(settingKey, value);
+
   try {
     const setting = await prisma.systemSetting.upsert({
-      where: { key: String(key) },
+      where: { key: settingKey },
       update: {
-        value: String(value),
+        value: normalizedValue,
         description: description ? String(description) : undefined,
       },
       create: {
-        key: String(key),
-        value: String(value),
+        key: settingKey,
+        value: normalizedValue,
         description: description ? String(description) : undefined,
       },
     });
 
     if (key === "system_status") {
       invalidateSystemStatusCache();
+    }
+
+    const allSettings = await prisma.systemSetting.findMany();
+    const settingsMap = buildSettingsMap(allSettings);
+    sseManager.broadcast("system:settings-updated", settingsMap);
+
+    if (key === "system_status" && String(value) === "lockdown") {
+      sseManager.broadcastExceptRole(
+        "DESARROLLADOR",
+        "system:lockdown",
+        {
+          code: "PLATFORM_LOCKDOWN",
+          status: "lockdown",
+          timestamp: new Date().toISOString(),
+        },
+        250
+      );
     }
 
     res.json(setting);
@@ -64,9 +132,10 @@ export async function bulkUpdateSettings(req: Request, res: Response): Promise<v
     return;
   }
 
+  const userRole = (req as AuthenticatedRequest).user?.role.code;
+
   // Restricción exclusiva: Solo el rol DESARROLLADOR puede activar/desactivar el modo lockdown
   if (settings.system_status === "lockdown") {
-    const userRole = (req as AuthenticatedRequest).user?.role.code;
     if (userRole !== "DESARROLLADOR") {
       res.status(403).json({ error: "Acceso denegado: El modo Mantenimiento Crítico es exclusivo del rol Desarrollador." });
       return;
@@ -74,14 +143,43 @@ export async function bulkUpdateSettings(req: Request, res: Response): Promise<v
   }
 
   try {
-    const keys = Object.keys(settings);
-    const updates = keys.map((key) =>
-      prisma.systemSetting.upsert({
+    let keys = Object.keys(settings);
+
+    // Verificar si un rol no autorizado intenta alterar las claves de Autoridad Firmante PDF
+    if (!canManagePdfSigner(userRole)) {
+      const incomingSignerKeys = keys.filter(isPdfSignerKey);
+      if (incomingSignerKeys.length > 0) {
+        const existingSignerSettings = await prisma.systemSetting.findMany({
+          where: { key: { in: incomingSignerKeys } },
+        });
+        const existingMap = buildSettingsMap(existingSignerSettings);
+
+        const attemptedChange = incomingSignerKeys.some((k) => {
+          const incomingVal = normalizeSettingValue(k, settings[k]);
+          const currentVal = existingMap[k] ?? PDF_SIGNER_DEFAULTS[k] ?? "";
+          return incomingVal !== currentVal;
+        });
+
+        if (attemptedChange) {
+          res.status(403).json({
+            error: "Acceso denegado: Solo Dirección UGD o Desarrollador pueden modificar la Autoridad Firmante de documentos oficiales.",
+          });
+          return;
+        }
+
+        // Si los valores coinciden (no fueron tocados por el analista), omitirlos del upsert
+        keys = keys.filter((k) => !isPdfSignerKey(k));
+      }
+    }
+
+    const updates = keys.map((key) => {
+      const normalizedVal = normalizeSettingValue(key, settings[key]);
+      return prisma.systemSetting.upsert({
         where: { key },
-        update: { value: String(settings[key]) },
-        create: { key, value: String(settings[key]) },
-      })
-    );
+        update: { value: normalizedVal },
+        create: { key, value: normalizedVal },
+      });
+    });
 
     await prisma.$transaction(updates);
 
@@ -90,6 +188,22 @@ export async function bulkUpdateSettings(req: Request, res: Response): Promise<v
     }
 
     const allSettings = await prisma.systemSetting.findMany();
+    const settingsMap = buildSettingsMap(allSettings);
+    sseManager.broadcast("system:settings-updated", settingsMap);
+
+    if (String(settings.system_status) === "lockdown") {
+      sseManager.broadcastExceptRole(
+        "DESARROLLADOR",
+        "system:lockdown",
+        {
+          code: "PLATFORM_LOCKDOWN",
+          status: "lockdown",
+          timestamp: new Date().toISOString(),
+        },
+        250
+      );
+    }
+
     res.json(allSettings);
   } catch (error) {
     console.error("Error al actualizar configuraciones masivamente:", error);

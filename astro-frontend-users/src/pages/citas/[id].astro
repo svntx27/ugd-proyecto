@@ -1,0 +1,41 @@
+---
+/** Detalle de una cita del doctorando (solo lectura). Si la cita no existe o no es suya, vuelve a /citas. */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import CitaDetalleHeader from '../../components/citas/detalle/CitaDetalleHeader.astro';
+import CitaInfoGeneral from '../../components/citas/detalle/CitaInfoGeneral.astro';
+import CitaAcuerdosCard from '../../components/citas/detalle/CitaAcuerdosCard.astro';
+import CitaTrazabilidadMeta from '../../components/citas/detalle/CitaTrazabilidadMeta.astro';
+import { RecargarEnVivo } from '../../components/RecargarEnVivo';
+import { EVENTOS_CITA } from '../../lib/tiempo-real';
+import { fetchCita, fetchRepresentantes, fetchSettings } from '../../lib/server-api';
+
+const token = Astro.locals.token;
+if (!token) return Astro.redirect('/login');
+
+const [cita, settings, representantes] = await Promise.all([
+  fetchCita(token, Astro.params.id),
+  fetchSettings(token),
+  fetchRepresentantes(token),
+]);
+if (!cita) return Astro.redirect('/citas');
+
+const duracionMin = Number(settings?.slot_interval) || 30;
+const sede = representantes.find((r) => String(r.id) === String(cita.representative_id))?.ubicacion;
+---
+<PanelLayout title="Detalle de la cita" seccion="citas" settings={settings}>
+  <section class="space-y-6">
+    <!-- Acuerdos registrados, reagendamiento o cancelación de esta cita se ven al instante -->
+    <RecargarEnVivo client:load eventos={EVENTOS_CITA} idCita={cita.id} />
+    <CitaDetalleHeader cita={cita} />
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-5">
+      <div class="lg:col-span-3">
+        <CitaAcuerdosCard cita={cita}>
+          <CitaTrazabilidadMeta cita={cita} />
+        </CitaAcuerdosCard>
+      </div>
+      <div class="lg:col-span-2">
+        <CitaInfoGeneral cita={cita} duracionMin={duracionMin} sede={sede} />
+      </div>
+    </div>
+  </section>
+</PanelLayout>

@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Settings, Bell, X, Trash2, History, Menu, Calendar } from "lucide-react";
+import { Bell, X, Trash2, History, Menu, Calendar } from "lucide-react";
 import { AuthService, AdminUser } from "@/services/auth.service";
 import { useNotificationStore } from "@/store/notificationsStore";
 import { useSidebarStore } from "@/store/sidebarStore";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription, SheetFooter } from "@/components/ui/sheet";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import Link from "next/link";
 
 export function TopHeader() {
@@ -89,30 +88,6 @@ export function TopHeader() {
 
             <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                 <div className="flex items-center gap-2 text-foreground-muted">
-                    <DropdownMenu>
-                        <DropdownMenuTrigger>
-                            <button className="p-2 hover:bg-surface-hover rounded-xl hover:text-foreground transition-colors outline-none cursor-pointer border border-transparent hover:border-border">
-                                <Settings className="w-5 h-5 text-foreground-muted" />
-                            </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-56 mt-2">
-                            <DropdownMenuLabel>Accesos Rápidos</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem>
-                                <Link href="/dashboard/historial-citas" className="w-full flex items-center gap-2">
-                                    <History className="w-4 h-4 text-muted-subtle" />
-                                    Historial Global
-                                </Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem>
-                                <Link href="/dashboard/ajustes" className="w-full flex items-center gap-2">
-                                    <Settings className="w-4 h-4 text-muted-subtle" />
-                                    Ajustes del Sistema
-                                </Link>
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-
                     <Sheet 
                         open={sheetOpen} 
                         onOpenChange={(open: boolean) => { 
@@ -122,12 +97,17 @@ export function TopHeader() {
                     >
                         <SheetTrigger>
                             <button
-                                onClick={() => setSheetOpen(true)}
-                                className="p-2 hover:bg-surface-hover rounded-xl hover:text-foreground transition-colors relative cursor-pointer border border-transparent hover:border-border"
+                                type="button"
+                                className={`p-2 rounded-xl relative cursor-pointer border transition-all duration-200 ${
+                                    sheetOpen
+                                        ? "bg-surface-hover text-primary border-border shadow-2xs"
+                                        : "hover:bg-surface-hover hover:text-foreground border-transparent hover:border-border"
+                                }`}
                                 title="Notificaciones"
                                 aria-label="Abrir historial de notificaciones"
+                                aria-expanded={sheetOpen}
                             >
-                                <Bell className="w-5 h-5 text-foreground-muted" />
+                                <Bell className={`w-5 h-5 transition-transform duration-200 ${sheetOpen ? "text-primary scale-105" : "text-foreground-muted"}`} />
                                 {unreadCount > 0 && (
                                     <span className="absolute -top-1 -right-1 w-4 h-4 bg-destructive rounded-full flex items-center justify-center text-[10px] font-bold text-white shadow-xs">
                                         {unreadCount > 9 ? '9+' : unreadCount}

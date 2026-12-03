@@ -3,13 +3,19 @@ import { toast } from '../lib/toast';
 import api from '../lib/api';
 import type { Representative, AvailabilitySlot } from '../types';
 import { Button } from './ui/Button';
-import { ArrowLeft, Clock, CheckCircle2, UserCheck, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Clock, CheckCircle2, UserCheck } from 'lucide-react';
 import { SettingsService } from '../lib/settings.service';
 import { useAuthStore, getStoredToken } from '../store/useAuthStore';
 import { useAuthGuard } from '../hooks/useAuthGuard';
 import { MotivoCita } from './citas/MotivoCita';
 import { CalendarioFecha } from './citas/CalendarioFecha';
 import { hoyEcuador } from '../lib/fechas';
+import { navigate } from 'astro:transitions/client';
+import { useEventoTiempoReal } from '../hooks/useEventoTiempoReal';
+import { representanteNoDisponible } from '../lib/tiempo-real';
+import { AvisoAgendamientoSuspendido } from './citas/AvisoAgendamientoSuspendido';
+import { BannerInstitucional } from './BannerInstitucional';
+import { extraerAjustesBanner } from '../lib/banner';
 
 export interface BookingPageProps {
     labId: string;
@@ -67,6 +73,25 @@ export const BookingPage: React.FC<BookingPageProps> = ({
             fetchContext();
         }
     }, [labId, token]);
+
+    // Tiempo real: ajustes del sistema (p. ej. agendamiento suspendido) y cambios del asesor elegido
+    useEventoTiempoReal('system:settings-updated', (nuevos) => setSettings(nuevos));
+    useEventoTiempoReal('representative:updated', ({ representative: cambio }) => {
+        if (Number(cambio?.id) !== Number(labId)) return;
+        if (representanteNoDisponible(cambio)) {
+            toast.warning('Asesor no disponible', { description: `${cambio.nombre || 'El asesor'} ya no recibe citas por ahora. Elige otro representante.` });
+            navigate('/agendar', { history: 'replace' });
+            return;
+        }
+        setRepresentative((actual) => (actual ? { ...actual, ...cambio, nombre: cambio.nombre || actual.nombre } as Representative : actual));
+    });
+
+    const agendamientoSuspendido = settings?.system_status === 'offline';
+
+    // Al suspenderse el agendamiento se descartan los turnos elegidos
+    useEffect(() => {
+        if (agendamientoSuspendido) setSelectedHours([]);
+    }, [agendamientoSuspendido]);
 
     const fetchAvailability = useCallback(async (isInitial = false) => {
         if (!labId || !date) return;
@@ -178,6 +203,10 @@ export const BookingPage: React.FC<BookingPageProps> = ({
     };
 
     const handleBooking = async () => {
+        if (agendamientoSuspendido) {
+            toast.warning('Agendamiento suspendido', { description: 'La UGD suspendió temporalmente el agendamiento de citas.' });
+            return;
+        }
         if (selectedHours.length === 0 || !materia) {
             toast.warning('Campos Requeridos', { description: 'Seleccione al menos un turno e ingrese el motivo de su cita.' });
             return;
@@ -203,6 +232,13 @@ export const BookingPage: React.FC<BookingPageProps> = ({
 
         } catch (err: any) {
             console.error(err);
+            // Agendamiento suspendido: solo se bloquea la pantalla, la sesión sigue abierta
+            if (err.response?.data?.code === 'SERVICE_OFFLINE') {
+                toast.warning('Agendamiento suspendido', { description: err.response.data.error || 'La UGD suspendió temporalmente el agendamiento de citas.' });
+                setSettings((prev: any) => ({ ...prev, system_status: 'offline' }));
+                setSelectedHours([]);
+                return;
+            }
             const errorData = err.response?.data?.error;
             let errorMsg = 'Error al agendar la cita presencial';
 
@@ -228,19 +264,14 @@ export const BookingPage: React.FC<BookingPageProps> = ({
 
     if (!token || !representative) return <div className="text-center mt-20 font-serif text-xl text-muted animate-pulse">Cargando información...</div>;
 
-    const isBannerActive = settings?.banner_active === 'true' || settings?.communication_banners?.is_active;
-    const bannerMessage = settings?.global_message || settings?.communication_banners?.global_message;
-
     return (
         <div className="max-w-5xl mx-auto animate-in fade-in duration-500 pb-20">
-            {/* Banner global */}
-            {isBannerActive && bannerMessage && (
-                <div className="bg-status-info-bg border-l-4 border-status-info p-5 mb-8 rounded-r-xl shadow-sm font-sans flex items-start gap-4">
-                    <AlertCircle className="w-6 h-6 text-status-info shrink-0 mt-0.5" />
-                    <div>
-                        <h3 className="text-status-info-text font-bold text-sm uppercase tracking-wider mb-1">Aviso Institucional UGD</h3>
-                        <p className="text-status-info-text text-sm leading-relaxed whitespace-pre-line">{bannerMessage}</p>
-                    </div>
+            {/* Comunicado institucional: los ajustes ya llegan en vivo a esta pantalla */}
+            <BannerInstitucional ajustes={extraerAjustesBanner(settings)} lugar="portal" className="mb-8" />
+
+            {agendamientoSuspendido && (
+                <div className="mb-8">
+                    <AvisoAgendamientoSuspendido />
                 </div>
             )}
 
@@ -315,7 +346,7 @@ export const BookingPage: React.FC<BookingPageProps> = ({
                         <div className="mt-8">
                             <Button
                                 onClick={handleBooking}
-                                disabled={selectedHours.length === 0 || !materia || bookingLoading}
+                                disabled={agendamientoSuspendido || selectedHours.length === 0 || !materia || bookingLoading}
                                 className="w-full bg-primary text-primary-foreground hover:bg-primary-hover rounded-lg py-4 text-sm uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
                             >
                                 {bookingLoading ? 'Confirmando Cita...' : 'Confirmar Cita Presencial'}
@@ -335,7 +366,12 @@ export const BookingPage: React.FC<BookingPageProps> = ({
                         </div>
                     </div>
 
-                    {!date ? (
+                    {agendamientoSuspendido ? (
+                        <div className="h-96 flex flex-col items-center justify-center rounded-lg border border-dashed border-status-warning-border bg-status-warning-bg/40 px-6 text-center">
+                            <Clock className="h-10 w-10 text-status-warning mb-4" />
+                            <p className="text-status-warning-text">Los turnos no están disponibles mientras el agendamiento esté suspendido.</p>
+                        </div>
+                    ) : !date ? (
                         <div className="h-96 flex flex-col items-center justify-center border border-dashed border-border rounded-lg bg-surface-subtle/50">
                             <Clock className="h-10 w-10 text-muted-foreground/50 mb-4" />
                             <p className="text-muted font-light">Selecciona una fecha (hasta {maxDateStr}) para consultar la agenda de {representative.nombre}.</p>
@@ -344,10 +380,6 @@ export const BookingPage: React.FC<BookingPageProps> = ({
                         <div className="h-96 flex items-center justify-center">
                             <p className="text-muted animate-pulse font-serif">Consultando disponibilidad en tiempo real...</p>
                         </div>
-                    ) : settings?.system_status === 'offline' ? (
-                         <div className="h-96 flex justify-center items-center">
-                             <h2 className="text-2xl font-serif text-status-danger">El agendamiento de la UGD se encuentra temporalmente suspendido.</h2>
-                         </div>
                     ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                             {availability.map((slot) => {

@@ -12,6 +12,11 @@ interface Entrada<T> {
 const memoria = new Map<string, Entrada<unknown>>();
 const MAX_ENTRADAS = 500;
 
+/** Borra todo lo guardado para una sesión (token revocado o plataforma en mantenimiento). */
+export function olvidarSesion(token: string): void {
+    for (const clave of memoria.keys()) if (clave.endsWith(`:${token}`)) memoria.delete(clave);
+}
+
 export async function conMemoria<T>(clave: string, ttlMs: number, cargar: () => Promise<T>, guardarSi: (v: T) => boolean = () => true): Promise<T> {
     const ahora = Date.now();
     const existente = memoria.get(clave) as Entrada<T> | undefined;

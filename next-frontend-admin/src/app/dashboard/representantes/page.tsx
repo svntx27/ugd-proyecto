@@ -68,7 +68,8 @@ export default function RepresentantesPage() {
     const [roleCode, setRoleCode] = useState("ANALISTA_PROCESOS");
     const [title, setTitle] = useState("");
     const [ubicacion, setUbicacion] = useState(DEFAULT_UBICACION);
-    const [estado, setEstado] = useState<"activo" | "inactivo">("activo");
+    const [estado, setEstado] = useState<"activo" | "pausado">("activo");
+    const [userIsActive, setUserIsActive] = useState<boolean>(true);
     const [submitting, setSubmitting] = useState(false);
 
     const fetchRepresentatives = async (showLoading = false) => {
@@ -120,6 +121,7 @@ export default function RepresentantesPage() {
         setTitle("");
         setUbicacion(DEFAULT_UBICACION);
         setEstado("activo");
+        setUserIsActive(true);
     };
 
     const handleOpenCreate = () => {
@@ -139,7 +141,8 @@ export default function RepresentantesPage() {
         setRoleCode(rep.roleCode || "ANALISTA_PROCESOS");
         setTitle(rep.title || "Analista UGD");
         setUbicacion(rep.ubicacion || rep.location || DEFAULT_UBICACION);
-        setEstado(rep.estado === "inactivo" ? "inactivo" : "activo");
+        setEstado(rep.estado === "pausado" || rep.estado === "inactivo" ? "pausado" : "activo");
+        setUserIsActive(rep.userIsActive !== false);
         setViewMode("edit");
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
@@ -192,6 +195,7 @@ export default function RepresentantesPage() {
                 ubicacion: ubicacion.trim() || DEFAULT_UBICACION,
                 capacidad: 1,
                 estado,
+                userIsActive,
             });
             toast.success("Representante registrado y credenciales asignadas exitosamente");
             handleBackToList();
@@ -240,6 +244,7 @@ export default function RepresentantesPage() {
                 ubicacion: ubicacion.trim() || DEFAULT_UBICACION,
                 capacidad: 1,
                 estado,
+                userIsActive,
                 email: trimmedEmail || undefined,
                 password: password.trim() || undefined,
                 roleCode,
@@ -332,6 +337,8 @@ export default function RepresentantesPage() {
                 onUbicacionChange={setUbicacion}
                 estado={estado}
                 onEstadoChange={setEstado}
+                userIsActive={userIsActive}
+                onUserIsActiveChange={setUserIsActive}
                 submitting={submitting}
                 onBack={handleBackToList}
                 onSubmit={viewMode === "edit" ? handleSaveEdit : handleSaveCreate}

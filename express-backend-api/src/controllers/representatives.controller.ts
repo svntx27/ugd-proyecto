@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
+import { sseManager } from "../lib/sse";
 
 export const VALID_TIME_SLOTS = [
   "08:00", "08:30", "09:00", "09:30",
@@ -68,6 +69,7 @@ export async function listRepresentatives(req: Request, res: Response): Promise<
       estado: r.status || "activo",
       status: r.status || "activo",
       userId: r.userId,
+      userIsActive: r.user ? r.user.isActive : true,
       email: r.user?.email || null,
       role: r.user?.role?.name || null,
       roleCode: r.user?.role?.code || null,
@@ -161,7 +163,7 @@ export async function getAvailability(req: Request, res: Response): Promise<void
 }
 
 export async function createRepresentative(req: Request, res: Response): Promise<void> {
-  const { nombre, title, ubicacion, capacidad, estado, email, password, roleCode } = req.body;
+  const { nombre, title, ubicacion, capacidad, estado, email, password, roleCode, userIsActive } = req.body;
 
   if (!nombre || !nombre.trim()) {
     res.status(400).json({ error: "El nombre del representante es requerido" });
@@ -172,7 +174,7 @@ export async function createRepresentative(req: Request, res: Response): Promise
   const trimmedTitle = title?.trim() || "Analista UGD";
   const trimmedUbicacion = ubicacion?.trim() || "Unidad de Gestión de Doctorados";
   const repCapacity = capacidad ? Number(capacidad) : 1;
-  const repStatus = estado === "inactivo" ? "inactivo" : "activo";
+  const repStatus = (estado === "pausado" || estado === "inactivo") ? "pausado" : "activo";
 
   // Si se envían credenciales de acceso (email y password)
   if (email && email.trim()) {
@@ -224,7 +226,7 @@ export async function createRepresentative(req: Request, res: Response): Promise
             password: hashedPassword,
             roleId: roleRecord.id,
             userType: "Personal UGD",
-            isActive: repStatus === "activo",
+            isActive: userIsActive !== undefined ? Boolean(userIsActive) : true,
           },
           include: {
             role: {
@@ -251,6 +253,23 @@ export async function createRepresentative(req: Request, res: Response): Promise
         return { user, rep };
       });
 
+      sseManager.broadcast("representative:updated", {
+        action: "created",
+        representative: {
+          id: result.rep.id,
+          nombre: result.rep.name,
+          name: result.rep.name,
+          title: result.rep.title,
+          ubicacion: result.rep.location,
+          location: result.rep.location,
+          capacidad: result.rep.capacity,
+          capacity: result.rep.capacity,
+          estado: result.rep.status,
+          status: result.rep.status,
+          userIsActive: result.user.isActive,
+        },
+      });
+
       res.status(201).json({
         id: result.rep.id,
         nombre: result.rep.name,
@@ -263,6 +282,7 @@ export async function createRepresentative(req: Request, res: Response): Promise
         estado: result.rep.status,
         status: result.rep.status,
         userId: result.user.id,
+        userIsActive: result.user.isActive,
         email: result.user.email,
         role: result.user.role.name,
         roleCode: result.user.role.code,
@@ -284,6 +304,23 @@ export async function createRepresentative(req: Request, res: Response): Promise
         location: trimmedUbicacion,
         capacity: repCapacity,
         status: repStatus,
+      },
+    });
+
+    sseManager.broadcast("representative:updated", {
+      action: "created",
+      representative: {
+        id: newRep.id,
+        nombre: newRep.name,
+        name: newRep.name,
+        title: newRep.title,
+        ubicacion: newRep.location,
+        location: newRep.location,
+        capacidad: newRep.capacity,
+        capacity: newRep.capacity,
+        estado: newRep.status,
+        status: newRep.status,
+        userIsActive: true,
       },
     });
 
@@ -311,7 +348,7 @@ export async function createRepresentative(req: Request, res: Response): Promise
 
 export async function updateRepresentative(req: Request, res: Response): Promise<void> {
   const { id } = req.params;
-  const { nombre, title, ubicacion, capacidad, estado, email, password, roleCode } = req.body;
+  const { nombre, title, ubicacion, capacidad, estado, email, password, roleCode, userIsActive } = req.body;
 
   try {
     const existingRep = await prisma.representative.findUnique({
@@ -328,7 +365,9 @@ export async function updateRepresentative(req: Request, res: Response): Promise
     const trimmedTitle = title !== undefined ? (title.trim() || "Analista UGD") : existingRep.title;
     const trimmedUbicacion = ubicacion !== undefined ? (ubicacion.trim() || "Unidad de Gestión de Doctorados") : existingRep.location;
     const repCapacity = capacidad !== undefined ? Number(capacidad) : existingRep.capacity;
-    const repStatus = estado !== undefined ? estado : existingRep.status;
+    const repStatus = estado !== undefined
+      ? (estado === "pausado" || estado === "inactivo" ? "pausado" : "activo")
+      : existingRep.status;
 
     // Actualización en transacción
     const updated = await prisma.$transaction(async (tx) => {
@@ -338,7 +377,10 @@ export async function updateRepresentative(req: Request, res: Response): Promise
       if (linkedUserId) {
         const userUpdateData: any = {};
         if (nombre) userUpdateData.name = trimmedNombre;
-        if (estado) userUpdateData.isActive = repStatus === "activo";
+        // Solo el parámetro explícito userIsActive controla el bloqueo/desbloqueo de acceso al panel
+        if (userIsActive !== undefined) {
+          userUpdateData.isActive = Boolean(userIsActive);
+        }
 
         if (email && email.trim()) {
           const normalizedEmail = email.trim().toLowerCase();
@@ -401,7 +443,7 @@ export async function updateRepresentative(req: Request, res: Response): Promise
             password: hashedPassword,
             roleId: roleRecord.id,
             userType: "Personal UGD",
-            isActive: repStatus === "activo",
+            isActive: userIsActive !== undefined ? Boolean(userIsActive) : true,
           },
         });
         linkedUserId = newUser.id;
@@ -422,6 +464,7 @@ export async function updateRepresentative(req: Request, res: Response): Promise
             select: {
               id: true,
               email: true,
+              isActive: true,
               role: {
                 select: {
                   id: true,
@@ -437,6 +480,36 @@ export async function updateRepresentative(req: Request, res: Response): Promise
       return rep;
     });
 
+    sseManager.broadcast("representative:updated", {
+      action: "updated",
+      representative: {
+        id: updated.id,
+        nombre: updated.name,
+        name: updated.name,
+        title: updated.title,
+        ubicacion: updated.location,
+        location: updated.location,
+        capacidad: updated.capacity,
+        capacity: updated.capacity,
+        estado: updated.status,
+        status: updated.status,
+        userIsActive: updated.user ? updated.user.isActive : true,
+      },
+    });
+
+    if (updated.user && !updated.user.isActive) {
+      sseManager.sendToUser(
+        updated.user.id,
+        "user:disabled",
+        {
+          code: "ACCOUNT_DISABLED",
+          userId: updated.user.id,
+          timestamp: new Date().toISOString(),
+        },
+        250
+      );
+    }
+
     res.json({
       id: updated.id,
       nombre: updated.name,
@@ -449,6 +522,7 @@ export async function updateRepresentative(req: Request, res: Response): Promise
       estado: updated.status,
       status: updated.status,
       userId: updated.userId,
+      userIsActive: updated.user ? updated.user.isActive : true,
       email: updated.user?.email || null,
       role: updated.user?.role?.name || null,
       roleCode: updated.user?.role?.code || null,
@@ -493,6 +567,24 @@ export async function deleteRepresentative(req: Request, res: Response): Promise
         where: { id: Number(id) },
       });
     });
+
+    sseManager.broadcast("representative:updated", {
+      action: "deleted",
+      id: Number(id),
+    });
+
+    if (rep.userId) {
+      sseManager.sendToUser(
+        rep.userId,
+        "user:disabled",
+        {
+          code: "ACCOUNT_DISABLED",
+          userId: rep.userId,
+          timestamp: new Date().toISOString(),
+        },
+        250
+      );
+    }
 
     res.json({ success: true, message: "Representante UGD eliminado correctamente" });
   } catch (error) {

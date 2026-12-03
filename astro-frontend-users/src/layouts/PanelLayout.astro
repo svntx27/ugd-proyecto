@@ -4,7 +4,6 @@
  * Todo se renderiza en el servidor; el menú son enlaces normales (sin JavaScript).
  */
 import {
-  AlertCircle,
   LayoutDashboard,
   User as UserIcon,
   GraduationCap,
@@ -14,7 +13,9 @@ import {
 } from 'lucide-react';
 import Layout from './Layout.astro';
 import { MENU_PANEL, type SeccionPanel } from '../lib/panel-nav';
-import { fetchCitas, fetchPerfil, fetchRepresentantes, fetchSettings, type SettingsMap } from '../lib/server-api';
+import { fetchPerfil, fetchSettings, type SettingsMap } from '../lib/server-api';
+import { extraerAjustesBanner } from '../lib/banner';
+import { BannerInstitucional } from '../components/BannerInstitucional';
 
 const ICONOS_MENU: Record<SeccionPanel, any> = {
   resumen: LayoutDashboard,
@@ -33,30 +34,18 @@ interface Props {
 const { title, seccion } = Astro.props;
 const token = Astro.locals.token;
 
-// Precalienta en segundo plano los datos de las demás secciones: la primera visita a cada una
-// ya los encuentra en memoria. No se espera la respuesta, así esta página no se demora.
-if (token) {
-  [fetchPerfil(token), fetchRepresentantes(token), fetchCitas(token)].forEach((p) => p.catch(() => {}));
-}
+// Precalienta en segundo plano solo el perfil (lento y casi nunca cambia). Ajustes, asesores y citas
+// no se precalientan: son estado operativo y deben leerse frescos en cada página.
+if (token) fetchPerfil(token).catch(() => {});
 
-const settings = Astro.props.settings ?? (token ? await fetchSettings(token) : {});
+const settings = Astro.props.settings ?? (token ? await fetchSettings(token).catch(() => ({})) : {});
 
-const bannerActivo = settings?.banner_active === 'true' || settings?.communication_banners?.is_active;
-const bannerMensaje = settings?.global_message || settings?.communication_banners?.global_message;
+// Al navegador solo llegan las claves del banner
+const ajustesBanner = extraerAjustesBanner(settings);
 ---
 <Layout title={`${title} | Portal Doctoral UGD`}>
   <div class="max-w-7xl mx-auto space-y-6">
-    {
-      bannerActivo && bannerMensaje && (
-        <div role="status" class="flex items-start gap-4 rounded-xl border border-status-info-border bg-status-info-bg p-5">
-          <AlertCircle className="w-5 h-5 text-status-info shrink-0 mt-0.5" />
-          <div>
-            <h3 class="text-sm font-semibold text-status-info-text">Aviso institucional UGD</h3>
-            <p class="mt-1 text-sm leading-relaxed text-status-info-text whitespace-pre-line">{bannerMensaje}</p>
-          </div>
-        </div>
-      )
-    }
+    <BannerInstitucional client:load ajustes={ajustesBanner} lugar="portal" enVivo className="mb-6" transition:persist="banner-institucional" />
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       <aside class="hidden lg:block lg:col-span-3 sticky top-28 pr-6 border-r border-border-subtle">
@@ -73,7 +62,7 @@ const bannerMensaje = settings?.global_message || settings?.communication_banner
                       <li>
                         <a
                           href={item.href}
-                          data-astro-prefetch="load"
+                          data-astro-prefetch="tap"
                           aria-current={esActivo ? 'page' : undefined}
                           class:list={[
                             'group flex items-center gap-2.5 py-2 px-3 text-sm rounded-r-lg border-l-2 transition-all duration-150',

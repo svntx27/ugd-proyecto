@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import { Navbar } from '../components/Navbar';
 import { ToastProvider } from '../components/ToastProvider';
+import { RealtimeSessionGuard } from '../components/RealtimeSessionGuard';
 import { ClientRouter } from 'astro:transitions';
 import { AUTH_USER_KEY, AUTH_EXPIRY_KEY } from '../lib/cookies';
 import type { User } from '../types';
@@ -45,6 +46,8 @@ try {
   </head>
   <body class="min-h-screen bg-surface flex flex-col font-sans text-text-main selection:bg-primary selection:text-primary-foreground">
     <ToastProvider client:idle />
+    {/* Canal en tiempo real: lockdown, cuenta inhabilitada y cambios del panel administrativo */}
+    {initialUser && <RealtimeSessionGuard client:load transition:persist="canal-tiempo-real" />}
     
     {showNavbar && <Navbar initialUser={initialUser} currentPath={Astro.url.pathname} client:load />}
     

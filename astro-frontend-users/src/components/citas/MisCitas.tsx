@@ -3,10 +3,13 @@
  * Recibe las citas ya cargadas en el servidor para que la primera vista no espere a la API.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Calendar, Trash2 } from 'lucide-react';
+import { Calendar } from 'lucide-react';
 import api from '../../lib/api';
 import { toast } from '../../lib/toast';
-import { normalizarCitas, type CitaConRepresentante } from '../../lib/citas';
+import { cargoRepresentante, formatearFechaCita, normalizarCitas, tieneAcuerdos, type CitaConRepresentante } from '../../lib/citas';
+import { BotonCancelar, EnlaceDetalle, EstadoCitaTexto, IndicadorAcuerdos } from './CitaPartes';
+import { useEventoTiempoReal } from '../../hooks/useEventoTiempoReal';
+import { EVENTOS_CITA } from '../../lib/tiempo-real';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 
@@ -16,11 +19,6 @@ interface MisCitasProps {
 }
 
 const ACTUALIZAR_CADA_MS = 15000;
-
-const formatearFecha = (fecha: string) => {
-    const [anio, mes, dia] = String(fecha).split('T')[0].split('-');
-    return dia && mes && anio ? `${dia}/${mes}/${anio}` : String(fecha);
-};
 
 export const MisCitas: React.FC<MisCitasProps> = ({ initialCitas, duracionTurno = 30 }) => {
     const [citas, setCitas] = useState<CitaConRepresentante[]>(initialCitas);
@@ -42,6 +40,9 @@ export const MisCitas: React.FC<MisCitasProps> = ({ initialCitas, duracionTurno 
         const intervalo = setInterval(recargar, ACTUALIZAR_CADA_MS);
         return () => clearInterval(intervalo);
     }, [recargar]);
+
+    // Cambios de la UGD sobre sus citas (agendada, reagendada, cancelada o con acuerdos): al instante
+    useEventoTiempoReal(EVENTOS_CITA, () => recargar());
 
     const confirmarCancelacion = async () => {
         if (citaACancelar === null) return;
@@ -72,7 +73,35 @@ export const MisCitas: React.FC<MisCitasProps> = ({ initialCitas, duracionTurno 
 
     return (
         <>
-            <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+            {/* Móvil y tablet: una tarjeta por cita */}
+            <ul className="space-y-3 md:hidden">
+                {citas.map((cita) => (
+                    <li key={cita.id} className="rounded-xl border border-border bg-surface p-4">
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                                <p className="font-serif text-base leading-snug text-text-main">{cita.representative_nombre}</p>
+                                {cargoRepresentante(cita) && <p className="mt-0.5 text-xs text-muted">{cargoRepresentante(cita)}</p>}
+                            </div>
+                            <EstadoCitaTexto estado={cita.estado} />
+                        </div>
+                        <p className="mt-3 text-sm tabular-nums text-text-main">
+                            {formatearFechaCita(cita.fecha)} · <span className="font-medium">{cita.hora_inicio}</span>
+                            <span className="text-muted"> · {duracionTurno} min</span>
+                        </p>
+                        <p className="mt-1 break-words text-sm text-text-body">{cita.materia}</p>
+                        <div className="mt-3 flex items-center justify-between gap-3 border-t border-border-subtle pt-3">
+                            <div className="flex items-center gap-3">
+                                <EnlaceDetalle cita={cita} />
+                                {tieneAcuerdos(cita) && <IndicadorAcuerdos />}
+                            </div>
+                            {cita.estado === 'active' && <BotonCancelar cita={cita} onCancelar={setCitaACancelar} />}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+
+            {/* Escritorio: tabla */}
+            <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface md:block">
                 <table className="w-full text-left text-sm">
                     <caption className="sr-only">Citas presenciales agendadas</caption>
                     <thead>
@@ -89,36 +118,34 @@ export const MisCitas: React.FC<MisCitasProps> = ({ initialCitas, duracionTurno 
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle border-t border-border-subtle tabular-nums">
-                        {citas.map((cita: CitaConRepresentante) => {
-                            const activa = cita.estado === 'active';
-                            return (
-                                <tr key={cita.id}>
-                                    <td className="px-6 py-4 font-serif text-base text-text-main">{cita.representative_nombre}</td>
-                                    <td className="px-4 py-4 text-text-body whitespace-nowrap">{formatearFecha(cita.fecha)}</td>
-                                    <td className="px-4 py-4 font-medium text-text-main">{cita.hora_inicio}</td>
-                                    <td className="px-4 py-4 text-text-body">{cita.materia}</td>
-                                    <td className="px-4 py-4 text-muted whitespace-nowrap">{duracionTurno} min</td>
-                                    <td className="px-4 py-4">
-                                        <span className="inline-flex items-center gap-1.5 text-xs text-text-body whitespace-nowrap">
-                                            <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${activa ? 'bg-status-success' : 'bg-muted-foreground'}`} />
-                                            {activa ? 'Confirmada' : 'Finalizada'}
-                                        </span>
-                                    </td>
-                                    <td className="px-6 py-4 text-right">
-                                        {activa && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setCitaACancelar(cita.id)}
-                                                className="rounded p-2 text-muted transition-colors hover:text-status-danger focus:outline-none focus:ring-2 focus:ring-gold cursor-pointer"
-                                                aria-label={`Cancelar la cita del ${formatearFecha(cita.fecha)} a las ${cita.hora_inicio}`}
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
-                                        )}
-                                    </td>
-                                </tr>
-                            );
-                        })}
+                        {citas.map((cita) => (
+                            <tr key={cita.id}>
+                                <td className="px-6 py-4">
+                                    <div className="font-serif text-base text-text-main">{cita.representative_nombre}</div>
+                                    {cargoRepresentante(cita) && <div className="mt-0.5 text-xs text-muted">{cargoRepresentante(cita)}</div>}
+                                </td>
+                                <td className="whitespace-nowrap px-4 py-4 text-text-body">{formatearFechaCita(cita.fecha)}</td>
+                                <td className="px-4 py-4 font-medium text-text-main">{cita.hora_inicio}</td>
+                                <td className="px-4 py-4 text-text-body">
+                                    {cita.materia}
+                                    {tieneAcuerdos(cita) && (
+                                        <div className="mt-1.5">
+                                            <IndicadorAcuerdos />
+                                        </div>
+                                    )}
+                                </td>
+                                <td className="whitespace-nowrap px-4 py-4 text-muted">{duracionTurno} min</td>
+                                <td className="px-4 py-4">
+                                    <EstadoCitaTexto estado={cita.estado} />
+                                </td>
+                                <td className="px-6 py-4">
+                                    <div className="flex items-center justify-end gap-2">
+                                        <EnlaceDetalle cita={cita} />
+                                        {cita.estado === 'active' && <BotonCancelar cita={cita} onCancelar={setCitaACancelar} />}
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
                     </tbody>
                 </table>
             </div>

@@ -1,0 +1,27 @@
+---
+/** Datos del turno: fecha, horario, duración, sede y funcionario asignado. */
+import Card from '../../panel/Card.astro';
+import DataField from '../../panel/DataField.astro';
+import SectionHeading from '../../panel/SectionHeading.astro';
+import { formatFecha } from '../../../lib/fechas';
+import { cargoRepresentante, horaFin, type CitaConRepresentante } from '../../../lib/citas';
+
+interface Props {
+  cita: CitaConRepresentante;
+  duracionMin: number;
+  sede?: string | null;
+}
+const { cita, duracionMin, sede } = Astro.props;
+const fin = horaFin(cita.hora_inicio, duracionMin);
+---
+<Card>
+  <SectionHeading title="Datos de la cita" subtitle="Turno reservado en la Unidad de Gestión de Doctorados." />
+  <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+    <DataField label="Fecha" value={formatFecha(cita.fecha)} />
+    <DataField label="Horario" value={fin ? `${cita.hora_inicio} – ${fin}` : cita.hora_inicio} />
+    <DataField label="Duración" value={`${duracionMin} minutos`} />
+    <DataField label="Sede" value={sede || 'Unidad de Gestión de Doctorados (UGD)'} />
+    <DataField class="sm:col-span-2" label="Funcionario asignado" value={cita.representative_nombre} serif />
+    <DataField class="sm:col-span-2" label="Cargo" value={cargoRepresentante(cita)} />
+  </div>
+</Card>

@@ -15,6 +15,12 @@ let bookingData = {
 if (token) {
   bookingData = await fetchServerBookingData(token, targetId);
 }
+
+const rep = bookingData?.representative as any;
+const isPaused = rep && ((rep.estado === 'pausado' || rep.status === 'pausado') || rep.userIsActive === false);
+if (isPaused) {
+  return Astro.redirect('/agendar');
+}
 ---
 
 <Layout title="Agendar Cita Presencial - UGD">

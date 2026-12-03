@@ -12,6 +12,7 @@ export interface Representative {
     estado?: string;
     status?: string;
     userId?: string | null;
+    userIsActive?: boolean;
     email?: string | null;
     role?: string | null;
     roleCode?: string | null;
@@ -23,6 +24,7 @@ export interface CreateRepresentativePayload {
     ubicacion?: string;
     capacidad?: number;
     estado?: string;
+    userIsActive?: boolean;
     email?: string | null;
     password?: string;
     roleCode?: string | null;
@@ -38,6 +40,11 @@ export interface Appointment {
     fecha: string;
     hora_inicio: string | number;
     materia: string;
+    notes?: string | null;
+    attended_by?: string | null;
+    attended_at?: string | null;
+    notes_updated_by?: string | null;
+    notes_updated_at?: string | null;
     estado: string;
     representative_nombre?: string;
     lab_nombre?: string;
@@ -45,6 +52,7 @@ export interface Appointment {
     user_email?: string;
     usuario_nombre?: string;
     usuario_email?: string;
+    usuario_cedula?: string | null;
 }
 
 export type Reservation = Appointment;
@@ -126,8 +134,16 @@ class AppointmentServiceFacade {
         return api.delete<{ message: string }>(`/appointments/admin/${id}`);
     }
 
-    async adminRescheduleAppointment(id: number, fecha: string, hora_inicio: string | number): Promise<{ message: string, appointment: Appointment }> {
-        return api.patch<{ message: string, appointment: Appointment }>(`/appointments/admin/${id}/reschedule`, { fecha, hora_inicio });
+    async adminRescheduleAppointment(id: number, fecha: string, hora_inicio: string | number, representative_id?: number): Promise<{ message: string, appointment: Appointment }> {
+        const payload: any = { fecha, hora_inicio };
+        if (representative_id !== undefined && representative_id !== null) {
+            payload.representative_id = representative_id;
+        }
+        return api.patch<{ message: string, appointment: Appointment }>(`/appointments/admin/${id}/reschedule`, payload);
+    }
+
+    async updateAppointmentDetails(id: number, data: { notes: string; attendedBy?: string }): Promise<{ message: string, appointment: any }> {
+        return api.patch<{ message: string, appointment: any }>(`/appointments/admin/${id}/detalles`, data);
     }
 
     // Aliases de compatibilidad
@@ -137,7 +153,7 @@ class AppointmentServiceFacade {
     async deleteLab(id: number) { return this.deleteRepresentative(id); }
     async getReservations() { return this.getAppointments(); }
     async createBooking(request: CreateBookingRequest) { return this.createAppointment(request); }
-    async rescheduleReservation(id: number, fecha: string, hora_inicio: string | number) { return this.adminRescheduleAppointment(id, fecha, hora_inicio); }
+    async rescheduleReservation(id: number, fecha: string, hora_inicio: string | number, representative_id?: number) { return this.adminRescheduleAppointment(id, fecha, hora_inicio, representative_id); }
 }
 
 export const AppointmentService = new AppointmentServiceFacade();

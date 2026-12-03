@@ -189,7 +189,10 @@ export function Sidebar({ initialRole = "" }: SidebarProps) {
                 {/* Navigation Items */}
                 <nav className={`flex-1 px-4 sm:px-3 py-4 space-y-1 sm:space-y-1.5 ${isCollapsed ? "lg:overflow-visible lg:px-2.5 overflow-y-auto no-scrollbar" : "overflow-y-auto no-scrollbar lg:px-3"}`}>
                     {visibleNavItems.map((item) => {
-                        const isActive = pathname === item.href;
+                        const isActive =
+                            item.href === "/dashboard"
+                                ? pathname === "/dashboard"
+                                : pathname === item.href || pathname.startsWith(`${item.href}/`);
                         const Icon = item.icon;
 
                         return (

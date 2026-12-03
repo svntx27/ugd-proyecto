@@ -1,5 +1,13 @@
 import { defineMiddleware } from 'astro:middleware';
+import type { AstroCookies } from 'astro';
 import { AUTH_TOKEN_KEY, AUTH_USER_KEY, AUTH_EXPIRY_KEY } from './lib/cookies';
+import { fetchCitas, fetchSettings, SesionInvalidaError } from './lib/server-api';
+
+const borrarCookiesSesion = (cookies: AstroCookies) => {
+    cookies.delete(AUTH_TOKEN_KEY, { path: '/' });
+    cookies.delete(AUTH_USER_KEY, { path: '/' });
+    cookies.delete(AUTH_EXPIRY_KEY, { path: '/' });
+};
 
 const GUEST_ONLY_ROUTES = ['/login', '/register', '/activar'];
 
@@ -26,9 +34,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         if (!isNaN(expiryTime) && Date.now() >= expiryTime) {
             isExpired = true;
             // Destruir cookies en el servidor si ya expiró el tiempo de sesión
-            cookies.delete(AUTH_TOKEN_KEY, { path: '/' });
-            cookies.delete(AUTH_USER_KEY, { path: '/' });
-            cookies.delete(AUTH_EXPIRY_KEY, { path: '/' });
+            borrarCookiesSesion(cookies);
         }
     }
 
@@ -49,5 +55,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
         return redirect('/', 302);
     }
 
-    return next();
+    if (!isAuthenticated) return next();
+
+    // Sesión revocada o plataforma en mantenimiento crítico: nunca servir el panel (ni desde caché).
+    // Ajustes (lockdown) y citas (endpoint autenticado: detecta el 401) duran 2 s en memoria
+    // y las páginas los reutilizan, así que la verificación casi no suma tiempo.
+    try {
+        await Promise.all([fetchSettings(token!), fetchCitas(token!)]);
+        return await next();
+    } catch (error) {
+        if (!(error instanceof SesionInvalidaError)) throw error;
+        borrarCookiesSesion(cookies);
+        return redirect(error.motivo === 'lockdown' ? '/login?maintenance=true' : '/login', 302);
+    }
 });

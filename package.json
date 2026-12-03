@@ -4,22 +4,20 @@
   "workspaces": [
     "express-backend-api",
     "astro-frontend-users",
-    "next-frontend-admin",
-    "fumadocs-documentation/fumadocs-ugd-tecnical-docs"
+    "next-frontend-admin"
   ],
   "scripts": {
-    "predev": "kill-port 3000 3001 3002 4321",
-    "dev": "bun --filter '*' dev",
-    "predev:frontends": "kill-port 3001 3002 4321",
-    "dev:frontends": "bun --filter 'astro-frontend-users' --filter 'next-frontend-admin' --filter 'fumadocs-ugd-tecnical-docs' dev",
+    "dev": "bun scripts/dev.ts",
+    "dev:frontends": "bun scripts/dev.ts --frontends",
     "predev:backend": "kill-port 3000",
     "dev:backend": "bun --filter 'express-backend-api' dev",
     "predev:users": "kill-port 4321",
     "dev:users": "bun --filter 'astro-frontend-users' dev",
     "predev:admin": "kill-port 3001",
     "dev:admin": "bun --filter 'next-frontend-admin' dev",
+    "install:docs": "bun --cwd fumadocs-documentation/fumadocs-ugd-tecnical-docs install",
     "predev:docs": "kill-port 3002",
-    "dev:docs": "bun --filter 'fumadocs-ugd-tecnical-docs' dev",
+    "dev:docs": "bun --cwd fumadocs-documentation/fumadocs-ugd-tecnical-docs dev",
     "db:generate": "bun --filter 'express-backend-api' db:generate",
     "db:seed": "bun --filter 'express-backend-api' db:seed",
     "db:seed:doctorandos": "bun --filter 'express-backend-api' db:seed:doctorandos",

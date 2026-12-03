@@ -1,39 +1,115 @@
 "use client";
 
-import React from "react";
-import { Calendar, CalendarCheck, Shield, ShieldCheck, Sparkles } from "lucide-react";
-import { UserDetail } from "@/services/user.service";
+import React, { useState, useMemo } from "react";
+import {
+    Calendar,
+    CalendarCheck,
+    Shield,
+    ShieldCheck,
+    Sparkles,
+    FileText,
+    Search,
+    X,
+    UserCheck,
+    RotateCcw,
+} from "lucide-react";
+import { UserDetail, UserAppointment } from "@/services/user.service";
 import { getRoleMeta } from "@/lib/role-badge.helper";
+import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
 import { CompactPagination } from "@/components/ui/compact-pagination";
+import { FilterSelectDropdown, FilterOption } from "@/components/common/FilterSelectDropdown";
 
 export interface TabUserAppointmentsProps {
     user: UserDetail;
     userId: string;
     roleCode: string;
-    totalUserAppointments: number;
-    paginatedUserAppointments: any[];
-    safeAppointmentsPage: number;
-    pageSize: number;
-    onPageChange: (nextPage: number) => void;
+    totalUserAppointments?: number;
+    paginatedUserAppointments?: any[];
+    safeAppointmentsPage?: number;
+    pageSize?: number;
+    onPageChange?: (nextPage: number) => void;
     formatDate: (dateString?: string | null) => string;
+    onSelectAppointment?: (appointment: any) => void;
 }
+
+const APPOINTMENTS_PAGE_SIZE = 4;
 
 export function TabUserAppointments({
     user,
     userId,
     roleCode,
-    totalUserAppointments,
-    paginatedUserAppointments,
-    safeAppointmentsPage,
-    pageSize,
-    onPageChange,
     formatDate,
+    onSelectAppointment,
 }: TabUserAppointmentsProps) {
     const roleMeta = getRoleMeta(roleCode);
 
+    // Lista completa de turnos del usuario
+    const allAppointments = useMemo(() => user.appointments || [], [user.appointments]);
+    const totalAppointments = allAppointments.length;
+
+    // Estados de filtros internos
+    const [searchQuery, setSearchQuery] = useState("");
+    const [selectedRep, setSelectedRep] = useState("all");
+    const [currentPage, setCurrentPage] = useState(1);
+
+    // Opciones para el selector de asesor UGD
+    const repOptions: FilterOption[] = useMemo(() => {
+        const map = new Map<string, number>();
+        allAppointments.forEach((a) => {
+            const rep = (a.representative || "Sin Asesor").trim();
+            map.set(rep, (map.get(rep) || 0) + 1);
+        });
+        return Array.from(map.entries()).map(([key, count]) => ({
+            key,
+            label: key,
+            count,
+        }));
+    }, [allAppointments]);
+
+    // Filtrado dinámico por búsqueda de texto y asesor
+    const filteredAppointments = useMemo(() => {
+        return allAppointments.filter((a) => {
+            // Filtro por Asesor UGD
+            if (selectedRep !== "all") {
+                const rep = (a.representative || "Sin Asesor").trim();
+                if (rep !== selectedRep) return false;
+            }
+
+            // Filtro de texto (fecha, motivo, notas, asesor)
+            if (searchQuery.trim()) {
+                const q = searchQuery.toLowerCase().trim();
+                const matchDate = (a.date || "").toLowerCase().includes(q);
+                const matchTime = (a.startTime || "").toLowerCase().includes(q);
+                const matchSubject = (a.subject || "").toLowerCase().includes(q);
+                const matchNotes = (a.notes || "").toLowerCase().includes(q);
+                const matchRep = (a.representative || "").toLowerCase().includes(q);
+                return matchDate || matchTime || matchSubject || matchNotes || matchRep;
+            }
+
+            return true;
+        });
+    }, [allAppointments, selectedRep, searchQuery]);
+
+    // Paginación de resultados filtrados
+    const totalFiltered = filteredAppointments.length;
+    const totalPages = Math.max(1, Math.ceil(totalFiltered / APPOINTMENTS_PAGE_SIZE));
+    const safePage = Math.min(currentPage, totalPages);
+    const paginatedList = useMemo(() => {
+        const start = (safePage - 1) * APPOINTMENTS_PAGE_SIZE;
+        return filteredAppointments.slice(start, start + APPOINTMENTS_PAGE_SIZE);
+    }, [filteredAppointments, safePage]);
+
+    const hasActiveFilters = searchQuery.trim() !== "" || selectedRep !== "all";
+
+    const handleClearFilters = () => {
+        setSearchQuery("");
+        setSelectedRep("all");
+        setCurrentPage(1);
+    };
+
     return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Columna Izquierda: Citas Presenciales */}
+            {/* Columna Izquierda: Citas Presenciales con Filtros y Paginación */}
             <div className="space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
                     <div className="flex items-center gap-2.5">
@@ -42,50 +118,168 @@ export function TabUserAppointments({
                         </div>
                         <div>
                             <h2 className="text-base font-bold text-foreground">Citas Presenciales</h2>
-                            <p className="text-xs text-muted-foreground">Historial de turnos presenciales agendados</p>
+                            <p className="text-xs text-muted-foreground">Historial y seguimiento de turnos presenciales</p>
                         </div>
                     </div>
 
-                    {totalUserAppointments > 0 && (
-                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-accent text-accent-foreground border border-border-strong">
-                            {totalUserAppointments} {totalUserAppointments === 1 ? "cita" : "citas"}
+                    {totalAppointments > 0 && (
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-surface-subtle text-foreground-soft border border-border">
+                            {totalAppointments} {totalAppointments === 1 ? "cita" : "citas"}
                         </span>
                     )}
                 </div>
 
-                {totalUserAppointments > 0 ? (
-                    <div className="space-y-3">
-                        <div className="space-y-2">
-                            {paginatedUserAppointments.map((a) => (
-                                <div key={a.id} className="p-3 bg-surface-subtle rounded-xl border border-border text-xs space-y-1">
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-bold text-foreground flex items-center gap-1.5">
-                                            <Calendar className="w-3.5 h-3.5 text-primary" />
-                                            {a.date} ({a.startTime})
-                                        </span>
-                                        <span
-                                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                                                a.status === "activa"
-                                                    ? "bg-success-bg text-success border-success-border"
-                                                    : "bg-destructive-bg text-destructive border-destructive-border"
-                                            }`}
-                                        >
-                                            {a.status}
-                                        </span>
-                                    </div>
-                                    <p className="text-foreground-muted truncate">Motivo: {a.subject}</p>
-                                    <p className="text-[11px] text-muted-foreground">Asesor: {a.representative}</p>
-                                </div>
-                            ))}
+                {totalAppointments > 0 ? (
+                    <div className="space-y-3.5">
+                        {/* Barra de Filtros Compacta Reutilizable */}
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                            {/* Buscador por fecha, motivo o acuerdos */}
+                            <div className="relative flex-1">
+                                <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    value={searchQuery}
+                                    onChange={(e) => {
+                                        setSearchQuery(e.target.value);
+                                        setCurrentPage(1);
+                                    }}
+                                    placeholder="Buscar por fecha, motivo o acuerdos..."
+                                    className="w-full pl-8 pr-7 py-2 text-xs bg-surface-subtle hover:bg-card focus:bg-card rounded-xl border border-border focus:border-primary focus:outline-none transition-colors shadow-2xs placeholder:text-muted-foreground text-foreground"
+                                />
+                                {searchQuery && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSearchQuery("");
+                                            setCurrentPage(1);
+                                        }}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-0.5"
+                                        title="Borrar búsqueda"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
+                            </div>
+
+                            {/* Dropdown reutilizable de Asesor UGD */}
+                            {repOptions.length > 1 && (
+                                <FilterSelectDropdown
+                                    title="Filtrar por Asesor"
+                                    icon={UserCheck}
+                                    selectedKey={selectedRep}
+                                    onSelect={(key) => {
+                                        setSelectedRep(key);
+                                        setCurrentPage(1);
+                                    }}
+                                    allOptionLabel="Todos los Asesores"
+                                    allOptionCount={totalAppointments}
+                                    options={repOptions}
+                                    selectedLabel={selectedRep === "all" ? "Todos los asesores" : selectedRep}
+                                    selectedCount={selectedRep === "all" ? totalAppointments : repOptions.find((o) => o.key === selectedRep)?.count}
+                                    className="w-full sm:w-auto"
+                                    menuWidthClassName="w-64"
+                                />
+                            )}
                         </div>
 
-                        <CompactPagination
-                            currentPage={safeAppointmentsPage}
-                            totalItems={totalUserAppointments}
-                            pageSize={pageSize}
-                            onPageChange={onPageChange}
-                            itemLabel="citas"
-                        />
+                        {/* Mensaje de conteo o filtros activos */}
+                        {hasActiveFilters && (
+                            <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+                                <span>
+                                    Mostrando {totalFiltered} de {totalAppointments} {totalAppointments === 1 ? "cita" : "citas"}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={handleClearFilters}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                                >
+                                    <RotateCcw className="w-3 h-3" />
+                                    <span>Limpiar filtros</span>
+                                </button>
+                            </div>
+                        )}
+
+                        {/* Lista de citas */}
+                        {totalFiltered > 0 ? (
+                            <div className="space-y-2.5">
+                                {paginatedList.map((a: UserAppointment) => {
+                                    const statusMeta = getAppointmentStatusMeta(a.status);
+
+                                    return (
+                                        <div
+                                            key={a.id}
+                                            className="p-3.5 bg-surface-subtle hover:bg-card transition-colors rounded-xl border border-border text-xs space-y-2 shadow-2xs"
+                                        >
+                                            <div className="flex items-center justify-between">
+                                                <span className="font-bold text-foreground flex items-center gap-1.5">
+                                                    <Calendar className="w-3.5 h-3.5 text-primary" />
+                                                    {a.date} ({a.startTime})
+                                                </span>
+                                                <div className="flex items-center gap-1.5">
+                                                    {/* Indicador sutil de Acuerdos sin abuso de píldoras */}
+                                                    {a.notes && (
+                                                        <span
+                                                            title="Esta cita cuenta con acuerdos y notas registradas"
+                                                            className="inline-flex items-center gap-1 text-[10px] font-medium text-foreground-soft bg-surface-hover px-2 py-0.5 rounded-md border border-border"
+                                                        >
+                                                            <FileText className="w-3 h-3 text-primary" />
+                                                            <span>Con acuerdos</span>
+                                                        </span>
+                                                    )}
+
+                                                    {/* Badge de estado con tokens institucionales de globals.css */}
+                                                    <span
+                                                        className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md border ${statusMeta.badgeClass}`}
+                                                    >
+                                                        <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                                                        <span>{statusMeta.label}</span>
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-0.5">
+                                                <p className="text-foreground-muted truncate">Motivo: {a.subject}</p>
+                                                <p className="text-[11px] text-muted-foreground">Asesor: {a.representative}</p>
+                                            </div>
+
+                                            {onSelectAppointment && (
+                                                <div className="pt-2 border-t border-border/50 flex items-center justify-between">
+                                                    <span className="text-[10px] text-muted-foreground font-mono">Turno #{a.id}</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onSelectAppointment(a)}
+                                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-[11px] font-semibold transition-colors cursor-pointer"
+                                                    >
+                                                        <FileText className="w-3.5 h-3.5" />
+                                                        <span>Ver detalles</span>
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+
+                                <CompactPagination
+                                    currentPage={safePage}
+                                    totalItems={totalFiltered}
+                                    pageSize={APPOINTMENTS_PAGE_SIZE}
+                                    onPageChange={setCurrentPage}
+                                    itemLabel="citas"
+                                />
+                            </div>
+                        ) : (
+                            <div className="p-8 text-center rounded-2xl border border-dashed border-border bg-surface-subtle/50 text-xs text-muted-foreground space-y-2">
+                                <p>No se encontraron citas que coincidan con los filtros aplicados.</p>
+                                <button
+                                    type="button"
+                                    onClick={handleClearFilters}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card border border-border text-foreground hover:bg-surface-hover text-xs font-semibold cursor-pointer"
+                                >
+                                    <RotateCcw className="w-3.5 h-3.5 text-primary" />
+                                    <span>Restablecer búsqueda</span>
+                                </button>
+                            </div>
+                        )}
                     </div>
                 ) : (
                     <div className="p-8 text-center rounded-2xl border border-dashed border-border bg-surface-subtle/50 text-xs text-muted-foreground">
@@ -113,7 +307,7 @@ export function TabUserAppointments({
                         </span>
                         <div className="flex items-center gap-2 pt-0.5">
                             <span
-                                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${roleMeta.bgClass} ${roleMeta.borderClass} ${roleMeta.textClass}`}
+                                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-md border ${roleMeta.bgClass} ${roleMeta.borderClass} ${roleMeta.textClass}`}
                             >
                                 <Shield className="w-3 h-3" />
                                 {roleMeta.label}

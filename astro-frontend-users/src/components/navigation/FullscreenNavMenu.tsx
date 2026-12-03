@@ -263,7 +263,7 @@ export const FullscreenNavMenu: React.FC<FullscreenNavMenuProps> = ({
                                         <li key={item.id}>
                                             <a
                                                 href={item.href}
-                                                data-astro-prefetch="load"
+                                                data-astro-prefetch="tap"
                                                 onClick={handleItemClick}
                                                 aria-current={isActive ? 'page' : undefined}
                                                 className={`group flex items-center justify-between p-3.5 sm:p-4 rounded-xl border transition-all duration-200 cursor-pointer ${

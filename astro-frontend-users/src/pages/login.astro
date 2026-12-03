@@ -1,9 +1,14 @@
 ---
 import AuthLayout from '../layouts/AuthLayout.astro';
 import { LoginForm } from '../components/auth/LoginForm';
+import { BannerInstitucional } from '../components/BannerInstitucional';
+import { fetchAjustesBannerPublicos } from '../lib/server-api';
 
 // El aviso de mantenimiento llega en la URL (?maintenance=true) cuando la UGD bloquea el portal
 const mantenimiento = Astro.url.searchParams.get('maintenance') === 'true';
+
+// Comunicado de la UGD: se resuelve en el servidor y no se hidrata (sin JavaScript extra en el login)
+const ajustesBanner = await fetchAjustesBannerPublicos();
 ---
 <AuthLayout
   title="Iniciar sesión"
@@ -11,5 +16,6 @@ const mantenimiento = Astro.url.searchParams.get('maintenance') === 'true';
   subheading="Consulta tu expediente académico, revisa tus avances de investigación y coordina tus citas con la Unidad de Gestión de Doctorados."
   badge="Portal del Estudiante Doctoral"
 >
+  <BannerInstitucional slot="aviso" ajustes={ajustesBanner} lugar="login" className="mb-6" />
   <LoginForm client:load mantenimientoInicial={mantenimiento} />
 </AuthLayout>

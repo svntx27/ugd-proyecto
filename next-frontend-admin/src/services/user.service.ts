@@ -92,8 +92,15 @@ export interface UserAppointment {
     date: string;
     startTime: string;
     subject: string;
+    notes?: string | null;
+    attendedBy?: string | null;
+    attendedAt?: string | null;
+    notesUpdatedBy?: string | null;
+    notesUpdatedAt?: string | null;
     status: string;
     representative: string;
+    representativeTitle?: string | null;
+    representativeLocation?: string | null;
 }
 
 export interface PermissionDetail {

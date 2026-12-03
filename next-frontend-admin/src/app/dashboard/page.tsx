@@ -108,7 +108,7 @@ export default function InicioPage() {
         }
     };
 
-    const handleRescheduleSubmit = async (newDate: string, newSlot: string) => {
+    const handleRescheduleSubmit = async (newDate: string, newSlot: string, newRepId?: number) => {
         if (!rescheduleAppointment || !newDate || !newSlot) return;
         const statusMeta = getAppointmentStatusMeta(rescheduleAppointment.estado);
         if (statusMeta.code !== "ACTIVE") {
@@ -119,7 +119,7 @@ export default function InicioPage() {
 
         setIsSaving(true);
         try {
-            await AppointmentService.adminRescheduleAppointment(rescheduleAppointment.id, newDate, newSlot);
+            await AppointmentService.adminRescheduleAppointment(rescheduleAppointment.id, newDate, newSlot, newRepId);
             toast.success("Cita presencial UGD modificada exitosamente.");
             setRescheduleAppointment(null);
             fetchDashboardData(true);
@@ -348,6 +348,7 @@ export default function InicioPage() {
                 onConfirm={handleRescheduleSubmit}
                 isSubmitting={isSaving}
                 slotOptions={slotOptions}
+                representatives={labs}
                 getNormalizedDate={getNormalizedDate}
                 getNormalizedTime={getNormalizedTime}
             />

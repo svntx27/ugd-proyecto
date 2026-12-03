@@ -47,8 +47,10 @@ export interface RepresentanteFormViewProps {
     onTitleChange: (val: string) => void;
     ubicacion: string;
     onUbicacionChange: (val: string) => void;
-    estado: "activo" | "inactivo";
-    onEstadoChange: (val: "activo" | "inactivo") => void;
+    estado: "activo" | "pausado";
+    onEstadoChange: (val: "activo" | "pausado") => void;
+    userIsActive: boolean;
+    onUserIsActiveChange: (val: boolean) => void;
     submitting: boolean;
     onBack: () => void;
     onSubmit: () => Promise<void> | void;
@@ -77,6 +79,8 @@ export function RepresentanteFormView({
     onUbicacionChange,
     estado,
     onEstadoChange,
+    userIsActive,
+    onUserIsActiveChange,
     submitting,
     onBack,
     onSubmit,
@@ -334,6 +338,67 @@ export function RepresentanteFormView({
                             )}
                         </div>
                     </div>
+
+                    {/* Estado de Acceso a la Cuenta (Panel Administrativo) */}
+                    <div className="space-y-2 pt-2 border-t border-border-subtle">
+                        <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider flex items-center gap-1.5">
+                            <Shield className="w-3.5 h-3.5 text-primary" />
+                            Acceso al Sistema / Estado de Cuenta
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div
+                                onClick={() => onUserIsActiveChange(true)}
+                                className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
+                                    userIsActive
+                                        ? "bg-accent/40 border-primary ring-2 ring-primary/20 shadow-2xs"
+                                        : "bg-surface-subtle/50 border-border hover:border-border-strong hover:bg-white"
+                                }`}
+                            >
+                                <div
+                                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                        userIsActive ? "border-primary bg-primary" : "border-muted-subtle bg-white"
+                                    }`}
+                                >
+                                    {userIsActive && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
+                                </div>
+                                <div>
+                                    <p className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
+                                        <span className="w-2 h-2 rounded-full bg-success-dot inline-block animate-pulse"></span>
+                                        Cuenta Habilitada (Acceso Permitido)
+                                    </p>
+                                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                                        Puede iniciar sesión en el panel de administración normalmente.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div
+                                onClick={() => onUserIsActiveChange(false)}
+                                className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
+                                    !userIsActive
+                                        ? "bg-destructive-bg border-destructive ring-2 ring-destructive/20 shadow-2xs"
+                                        : "bg-surface-subtle/50 border-border hover:border-border-strong hover:bg-white"
+                                }`}
+                            >
+                                <div
+                                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                        !userIsActive ? "border-destructive bg-destructive" : "border-muted-subtle bg-white"
+                                    }`}
+                                >
+                                    {!userIsActive && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
+                                </div>
+                                <div>
+                                    <p className="text-xs sm:text-sm font-bold text-destructive-text flex items-center gap-1.5">
+                                        <span className="w-2 h-2 rounded-full bg-destructive inline-block"></span>
+                                        Cuenta Bloqueada (Acceso Restringido)
+                                    </p>
+                                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                                        Impide el inicio de sesión al panel administrativo para este usuario.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 {/* BLOQUE 3: Ubicación Presencial y Estado de Disponibilidad */}
@@ -370,10 +435,10 @@ export function RepresentanteFormView({
                             </p>
                         </div>
 
-                        {/* Estado de Disponibilidad */}
+                        {/* Estado de Disponibilidad para Citas Presenciales */}
                         <div className="space-y-1.5 md:col-span-2">
                             <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider">
-                                Disponibilidad para Citas Presenciales
+                                Disponibilidad para Citas Presenciales (Portal Estudiantes)
                             </label>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div
@@ -397,33 +462,33 @@ export function RepresentanteFormView({
                                             Atención Habilitada (Activo)
                                         </p>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                                            Aparecerá disponible en el calendario de turnos presenciales.
+                                            Aparecerá en el portal estudiantil para agendar turnos presenciales.
                                         </p>
                                     </div>
                                 </div>
 
                                 <div
-                                    onClick={() => onEstadoChange("inactivo")}
+                                    onClick={() => onEstadoChange("pausado")}
                                     className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
-                                        estado === "inactivo"
-                                            ? "bg-destructive-bg border-destructive ring-2 ring-destructive/20 shadow-2xs"
+                                        estado === "pausado"
+                                            ? "bg-warning-bg border-warning ring-2 ring-warning/20 shadow-2xs"
                                             : "bg-surface-subtle/50 border-border hover:border-border-strong hover:bg-white"
                                     }`}
                                 >
                                     <div
                                         className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                            estado === "inactivo" ? "border-destructive bg-destructive" : "border-muted-subtle bg-white"
+                                            estado === "pausado" ? "border-warning bg-warning" : "border-muted-subtle bg-white"
                                         }`}
                                     >
-                                        {estado === "inactivo" && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
+                                        {estado === "pausado" && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
                                     </div>
                                     <div>
-                                        <p className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
-                                            <span className="w-2 h-2 rounded-full bg-destructive inline-block"></span>
-                                            Atención Pausada (Inactivo)
+                                        <p className="text-xs sm:text-sm font-bold text-warning-text flex items-center gap-1.5">
+                                            <span className="w-2 h-2 rounded-full bg-warning-dot inline-block"></span>
+                                            Atención Pausada (Pausado)
                                         </p>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                                            No recibirá nuevas reservas en su franja horaria.
+                                            No se dibujará en el portal de estudiantes. Puede recibir citas redirigidas o delegadas internamente (ej. Dirección UGD).
                                         </p>
                                     </div>
                                 </div>

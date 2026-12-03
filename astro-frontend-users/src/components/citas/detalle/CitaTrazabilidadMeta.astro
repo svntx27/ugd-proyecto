@@ -1,0 +1,33 @@
+---
+/** Trazabilidad de los acuerdos: quién los registró, cuándo y su última actualización. */
+import { formatFechaHoraEcuador, type CitaConRepresentante } from '../../../lib/citas';
+
+interface Props { cita: CitaConRepresentante }
+const { cita } = Astro.props;
+const registrado = formatFechaHoraEcuador(cita.attended_at);
+const actualizado = formatFechaHoraEcuador(cita.notes_updated_at);
+---
+{
+  (cita.attended_by || registrado) && (
+    <dl class="mt-5 grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border-subtle pt-4 text-xs sm:grid-cols-2">
+      {cita.attended_by && (
+        <div>
+          <dt class="text-muted">Registrado por</dt>
+          <dd class="mt-0.5 font-medium text-text-main">{cita.attended_by}</dd>
+        </div>
+      )}
+      {registrado && (
+        <div>
+          <dt class="text-muted">Fecha de registro</dt>
+          <dd class="mt-0.5 font-medium tabular-nums text-text-main">{registrado}</dd>
+        </div>
+      )}
+      {actualizado && (
+        <div class="flex flex-wrap gap-x-1 text-muted-foreground sm:col-span-2">
+          <dt>Última actualización:</dt>
+          <dd class="tabular-nums">{actualizado}{cita.notes_updated_by && ` por ${cita.notes_updated_by}`}</dd>
+        </div>
+      )}
+    </dl>
+  )
+}

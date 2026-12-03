@@ -1,0 +1,23 @@
+---
+/** Conclusiones y acuerdos de la cita, tal como los registró el funcionario (solo lectura). */
+import Card from '../../panel/Card.astro';
+import SectionHeading from '../../panel/SectionHeading.astro';
+import { tieneAcuerdos, type CitaConRepresentante } from '../../../lib/citas';
+
+interface Props { cita: CitaConRepresentante }
+const { cita } = Astro.props;
+const conAcuerdos = tieneAcuerdos(cita);
+---
+<Card>
+  <SectionHeading title="Conclusiones y acuerdos de la cita" subtitle="Registro de lo tratado en la atención presencial." />
+  {
+    conAcuerdos ? (
+      <p class="whitespace-pre-wrap break-words text-sm leading-relaxed text-text-body">{cita.notes?.trim()}</p>
+    ) : (
+      <p class="rounded-lg border border-dashed border-border bg-surface-subtle px-4 py-6 text-center text-sm text-muted">
+        Aún no se han registrado acuerdos o la cita se encuentra pendiente de atención presencial.
+      </p>
+    )
+  }
+  <slot />
+</Card>

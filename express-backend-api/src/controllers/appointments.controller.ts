@@ -3,6 +3,7 @@ import type { Response } from "express";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth.middleware";
 import { VALID_TIME_SLOTS } from "./representatives.controller";
+import { getSystemStatus } from "../lib/system-status";
 
 export async function createAppointment(req: AuthenticatedRequest, res: Response): Promise<void> {
   try {
@@ -10,6 +11,18 @@ export async function createAppointment(req: AuthenticatedRequest, res: Response
     if (!userId) {
       res.status(401).json({ error: "No autenticado" });
       return;
+    }
+
+    const isStaff = ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"].includes(req.user?.role?.code || "");
+    if (!isStaff) {
+      const currentSystemStatus = await getSystemStatus();
+      if (currentSystemStatus === "offline" || currentSystemStatus === "lockdown") {
+        res.status(503).json({
+          code: currentSystemStatus === "lockdown" ? "PLATFORM_LOCKDOWN" : "SERVICE_OFFLINE",
+          error: "El agendamiento de citas presenciales se encuentra suspendido temporalmente por la UGD.",
+        });
+        return;
+      }
     }
 
     const { representative_id, lab_id, fecha, horas, materia } = req.body;
@@ -59,6 +72,29 @@ export async function createAppointment(req: AuthenticatedRequest, res: Response
     }
 
     const repIdNum = Number(repId);
+
+    const targetRep = await prisma.representative.findUnique({
+      where: { id: repIdNum },
+      include: { user: true },
+    });
+
+    if (!targetRep) {
+      res.status(404).json({ error: "Representante UGD no encontrado" });
+      return;
+    }
+
+    // Para agendamiento estudiantil/público: verificar que el asesor no esté pausado
+    if (!isStaff) {
+      if (targetRep.status === "pausado" || targetRep.status === "inactivo") {
+        res.status(400).json({ error: "Este asesor no se encuentra disponible para agendamiento directo en este momento." });
+        return;
+      }
+    }
+
+    if (targetRep.user && !targetRep.user.isActive) {
+      res.status(400).json({ error: "El asesor seleccionado no cuenta con una cuenta activa en la plataforma." });
+      return;
+    }
 
     const existing = await prisma.appointment.findMany({
       where: {
@@ -115,8 +151,8 @@ export async function createAppointment(req: AuthenticatedRequest, res: Response
       created_at: a.createdAt,
     }));
 
-    // Broadcast instantáneo a todos los clientes administrativos vía SSE
-    sseManager.broadcast("appointment:created", formatted);
+    // Tiempo real: detalle al personal UGD y solo el aviso al doctorando que agendó
+    sseManager.emitAppointmentEvent("appointment:created", formatted, userId, formatted.map((a) => a.id));
 
     res.status(201).json(formatted);
   } catch (error: any) {
@@ -184,11 +220,18 @@ export async function getUserAppointments(req: AuthenticatedRequest, res: Respon
         representative_id: a.representativeId,
         lab_id: a.representativeId,
         representative_nombre: a.representative.name,
+        representative_cargo: a.representative.title,
+        representative_title: a.representative.title,
         lab_nombre: a.representative.name,
         fecha: a.date,
         hora_inicio: startTimeStr,
         start_time: startTimeStr,
         materia: a.subject,
+        notes: a.notes,
+        attended_by: a.attendedBy,
+        attended_at: a.attendedAt,
+        notes_updated_by: a.notesUpdatedBy || null,
+        notes_updated_at: a.notesUpdatedAt || null,
         estado: status,
         created_at: a.createdAt,
       };
@@ -225,7 +268,7 @@ export async function cancelAppointment(req: AuthenticatedRequest, res: Response
       where: { id: apptId },
     });
 
-    sseManager.broadcast("appointment:cancelled", { id: apptId });
+    sseManager.emitAppointmentEvent("appointment:cancelled", { id: apptId }, userId, [apptId]);
 
     res.json({ message: "Cita cancelada correctamente" });
   } catch (error) {
@@ -239,7 +282,11 @@ export async function getAllAppointmentsAdmin(req: AuthenticatedRequest, res: Re
     const rawAppointments = await prisma.appointment.findMany({
       include: {
         representative: true,
-        user: true,
+        user: {
+          include: {
+            doctorando: true,
+          },
+        },
       },
       orderBy: [{ date: "desc" }, { startTime: "desc" }],
     });
@@ -289,10 +336,16 @@ export async function getAllAppointmentsAdmin(req: AuthenticatedRequest, res: Re
         user_id: a.userId,
         usuario_nombre: a.user.name,
         usuario_email: a.user.email,
+        usuario_cedula: a.user.doctorando?.cedula || null,
         fecha: a.date,
         hora_inicio: startTimeStr,
         start_time: startTimeStr,
         materia: a.subject,
+        notes: a.notes || null,
+        attended_by: a.attendedBy || null,
+        attended_at: a.attendedAt || null,
+        notes_updated_by: a.notesUpdatedBy || null,
+        notes_updated_at: a.notesUpdatedAt || null,
         estado: status,
         created_at: a.createdAt,
       };
@@ -339,7 +392,7 @@ export async function adminCancelAppointment(req: AuthenticatedRequest, res: Res
       where: { id: apptId },
     });
 
-    sseManager.broadcast("appointment:cancelled", { id: apptId });
+    sseManager.emitAppointmentEvent("appointment:cancelled", { id: apptId }, existing.userId, [apptId]);
 
     res.json({ message: "Cita eliminada por administración correctamente" });
   } catch (error) {
@@ -351,7 +404,7 @@ export async function adminCancelAppointment(req: AuthenticatedRequest, res: Res
 export async function adminRescheduleAppointment(req: AuthenticatedRequest, res: Response): Promise<void> {
   try {
     const { id } = req.params;
-    const { fecha, hora_inicio } = req.body;
+    const { fecha, hora_inicio, representative_id, representativeId, lab_id } = req.body;
 
     if (!fecha || hora_inicio === undefined) {
       res.status(400).json({ error: "Faltan parámetros 'fecha' o 'hora_inicio'" });
@@ -362,6 +415,7 @@ export async function adminRescheduleAppointment(req: AuthenticatedRequest, res:
 
     const existing = await prisma.appointment.findUnique({
       where: { id: apptId },
+      include: { representative: true },
     });
 
     if (!existing) {
@@ -394,22 +448,78 @@ export async function adminRescheduleAppointment(req: AuthenticatedRequest, res:
     const hourPart = slotStr.split(":")[0] || "08";
     const startHourInt = parseInt(hourPart);
 
+    // Determinar si se solicita reasignación / delegación interna de asesor
+    const rawTargetRepId = representative_id ?? representativeId ?? lab_id;
+    const targetRepId = rawTargetRepId !== undefined && rawTargetRepId !== null
+      ? Number(rawTargetRepId)
+      : existing.representativeId;
+
+    if (targetRepId !== existing.representativeId) {
+      const targetRep = await prisma.representative.findUnique({
+        where: { id: targetRepId },
+        include: { user: true },
+      });
+
+      if (!targetRep) {
+        res.status(404).json({ error: "El representante de destino no fue encontrado." });
+        return;
+      }
+
+      // Si la cuenta institucional del usuario está explícitamente bloqueada, no permitir asignación
+      if (targetRep.user && !targetRep.user.isActive) {
+        res.status(400).json({ error: "No se puede delegar la cita a un usuario cuya cuenta está bloqueada." });
+        return;
+      }
+      // NOTA: Si el asesor tiene status === "pausado" (por ejemplo, el Director UGD),
+      // la asignación administrativa interna SÍ es válida y permitida por diseño.
+    }
+
+    // Verificar si el horario solicitado ya está ocupado para el representante destino
+    const conflict = await prisma.appointment.findFirst({
+      where: {
+        representativeId: targetRepId,
+        date: String(fecha),
+        startTime: String(slotStr),
+        status: "activa",
+        id: { not: apptId },
+      },
+    });
+
+    if (conflict) {
+      res.status(409).json({ error: "El asesor seleccionado ya cuenta con una cita agendada en esa fecha y horario." });
+      return;
+    }
+
     const updated = await prisma.appointment.update({
       where: { id: apptId },
       data: {
+        representativeId: targetRepId,
         date: String(fecha),
         startTime: String(slotStr),
         startHour: startHourInt,
       },
       include: {
         representative: true,
-        user: true,
+        // Sin la contraseña: este registro viaja en la respuesta y en el evento en tiempo real
+        user: { select: { id: true, name: true, email: true } },
       },
     });
 
-    sseManager.broadcast("appointment:rescheduled", { id: apptId, fecha, hora_inicio, appointment: updated });
+    sseManager.emitAppointmentEvent("appointment:rescheduled", {
+      id: apptId,
+      fecha,
+      hora_inicio: slotStr,
+      representative_id: targetRepId,
+      representative_nombre: updated.representative.name,
+      appointment: updated,
+    }, existing.userId, [apptId]);
 
-    res.json({ message: "Cita UGD reagendada con éxito", appointment: updated });
+    res.json({
+      message: targetRepId !== existing.representativeId
+        ? `Cita delegada y reagendada exitosamente con ${updated.representative.name}`
+        : "Cita UGD reagendada con éxito",
+      appointment: updated,
+    });
   } catch (error: any) {
     console.error("Error al reagendar cita UGD:", error);
     if (error.code === "P2002") {
@@ -417,5 +527,84 @@ export async function adminRescheduleAppointment(req: AuthenticatedRequest, res:
       return;
     }
     res.status(500).json({ error: "Error interno al reagendar cita" });
+  }
+}
+
+export async function updateAppointmentDetails(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const { id } = req.params;
+    const { notes, attendedBy } = req.body;
+    const apptId = Number(id);
+
+    if (isNaN(apptId)) {
+      res.status(400).json({ error: "ID de cita no válido" });
+      return;
+    }
+
+    const existing = await prisma.appointment.findUnique({
+      where: { id: apptId },
+    });
+
+    if (!existing) {
+      res.status(404).json({ error: "Cita no encontrada" });
+      return;
+    }
+
+    // El responsable SIEMPRE se toma de la sesión autenticada (evita suplantación de identidad)
+    const currentUserFullName = req.user?.name || "Personal Técnico UGD";
+    const isFirstTimeNote = !existing.notes || !existing.attendedBy;
+
+    const updated = await prisma.appointment.update({
+      where: { id: apptId },
+      data: {
+        notes: typeof notes === "string" ? notes.trim() : notes,
+        ...(isFirstTimeNote
+          ? {
+              attendedBy: currentUserFullName,
+              attendedAt: new Date(),
+              notesUpdatedBy: null,
+              notesUpdatedAt: null,
+            }
+          : {
+              notesUpdatedBy: currentUserFullName,
+              notesUpdatedAt: new Date(),
+            }),
+      },
+      include: {
+        representative: true,
+        user: {
+          include: { doctorando: true },
+        },
+      },
+    });
+
+    sseManager.emitAppointmentEvent("appointment:updated", {
+      id: updated.id,
+      notes: updated.notes,
+      attendedBy: updated.attendedBy,
+      attendedAt: updated.attendedAt,
+      notesUpdatedBy: updated.notesUpdatedBy,
+      notesUpdatedAt: updated.notesUpdatedAt,
+    }, existing.userId, [updated.id]);
+
+    res.json({
+      message: isFirstTimeNote
+        ? "Acuerdos y notas de cita registrados correctamente"
+        : "Acuerdos y notas de cita actualizados correctamente",
+      appointment: {
+        id: updated.id,
+        notes: updated.notes,
+        attended_by: updated.attendedBy,
+        attended_at: updated.attendedAt,
+        notes_updated_by: updated.notesUpdatedBy,
+        notes_updated_at: updated.notesUpdatedAt,
+        representative_nombre: updated.representative.name,
+        usuario_nombre: updated.user.name,
+        usuario_cedula: updated.user.doctorando?.cedula || null,
+      },
+    });
+  } catch (error) {
+    console.error("Error al actualizar notas/detalles de la cita:", error);
+    res.status(500).json({ error: "Error interno al guardar detalles de la cita" });
   }
 }

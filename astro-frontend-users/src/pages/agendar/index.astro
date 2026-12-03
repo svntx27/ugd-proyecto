@@ -2,15 +2,23 @@
 import PanelLayout from '../../layouts/PanelLayout.astro';
 import SectionHeading from '../../components/panel/SectionHeading.astro';
 import RepresentanteItem from '../../components/citas/RepresentanteItem.astro';
+import { RecargarEnVivo } from '../../components/RecargarEnVivo';
 import { fetchRepresentantes, fetchSettings } from '../../lib/server-api';
 
 const token = Astro.locals.token;
 const [representantes, settings] = token ? await Promise.all([fetchRepresentantes(token), fetchSettings(token)]) : [[], {}];
+// Se excluyen representantes en modo 'pausado' (p. ej. Dirección UGD cuya atención se delega internamente) o con cuenta inactiva
+const representantesActivos = representantes.filter((rep) => {
+  const est = rep.estado || rep.status || 'activo';
+  return (est === 'activo' || est === 'disponible') && rep.userIsActive !== false;
+});
 const bloqueoGeneral = settings?.system_status === 'offline';
 const horario = `${settings?.start_hour || '08:00'} – ${settings?.end_hour || '16:00'}`;
 ---
 <PanelLayout title="Agendar cita presencial" seccion="agendar" settings={settings}>
   <section>
+    <!-- Si la UGD suspende el agendamiento o pausa a un asesor, la lista se actualiza sola -->
+    <RecargarEnVivo client:load eventos={['system:settings-updated', 'representative:updated']} />
     <SectionHeading
       title="Agendar cita presencial"
       subtitle={`Elige al representante de la UGD con quien quieres reunirte. Horario de atención: ${horario}.`}
@@ -23,13 +31,13 @@ const horario = `${settings?.start_hour || '08:00'} – ${settings?.end_hour || 
       )
     }
     {
-      representantes.length === 0 ? (
+      representantesActivos.length === 0 ? (
         <p class="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
           No hay representantes disponibles para agendar en este momento.
         </p>
       ) : (
         <div class="space-y-4">
-          {representantes.map((rep) => (
+          {representantesActivos.map((rep) => (
             <RepresentanteItem representante={rep} bloqueoGeneral={bloqueoGeneral} />
           ))}
         </div>

@@ -5,6 +5,7 @@
  *
  * Slots:
  *  - default: contenido del formulario (columna clara).
+ *  - aviso: comunicado institucional sobre el formulario (por ejemplo, el banner del login).
  *  - lateral: reemplaza el texto del panel institucional (por ejemplo, el saludo del paso 2).
  */
 import { GraduationCap } from 'lucide-react';
@@ -52,6 +53,7 @@ const tieneLateral = Astro.slots.has('lateral');
 
       <!-- Centro: Contenedor del Formulario con Fade In/Out sutil -->
       <main class="my-auto py-8 w-full max-w-sm mx-auto" transition:name="auth-form-content">
+        <slot name="aviso" />
         <slot />
       </main>
 

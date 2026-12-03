@@ -2,6 +2,7 @@ import type { Response } from "express";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth.middleware";
 import { resolveFacultadAndCarrera, syncExpediente } from "../services/academic.service";
+import { sseManager } from "../lib/sse";
 
 /**
  * GET /users o /api/users
@@ -280,6 +281,12 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
           },
           user: {
             include: {
+              appointments: {
+                include: {
+                  representative: true,
+                },
+                orderBy: { date: "desc" },
+              },
               role: {
                 include: {
                   rolePermissions: {
@@ -359,8 +366,25 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
           adendas: exp.adendas,
           devengamiento: exp.devengamiento,
         })),
+        // Caso 1: Estudiante con prefijo doc_
         permissions: ["PROCESOS_VER", "ESTUDIANTES_VER"],
-        appointments: [],
+        appointments: doctorando.user?.appointments
+          ? doctorando.user.appointments.map((a) => ({
+              id: a.id,
+              date: a.date,
+              startTime: a.startTime,
+              subject: a.subject,
+              notes: a.notes || null,
+              attendedBy: a.attendedBy || null,
+              attendedAt: a.attendedAt || null,
+              notesUpdatedBy: a.notesUpdatedBy || null,
+              notesUpdatedAt: a.notesUpdatedAt || null,
+              status: a.status,
+              representative: a.representative?.name || "Asesor UGD",
+              representativeTitle: a.representative?.title || "Analista UGD",
+              representativeLocation: a.representative?.location || "Unidad de Gestión de Doctorados",
+            }))
+          : [],
       });
       return;
     }
@@ -403,7 +427,6 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
             representative: true,
           },
           orderBy: { date: "desc" },
-          take: 10,
         },
       },
     });
@@ -489,8 +512,15 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
           date: a.date,
           startTime: a.startTime,
           subject: a.subject,
+          notes: a.notes || null,
+          attendedBy: a.attendedBy || null,
+          attendedAt: a.attendedAt || null,
+          notesUpdatedBy: a.notesUpdatedBy || null,
+          notesUpdatedAt: a.notesUpdatedAt || null,
           status: a.status,
           representative: a.representative?.name || "Asesor UGD",
+          representativeTitle: a.representative?.title || "Analista UGD",
+          representativeLocation: a.representative?.location || "Unidad de Gestión de Doctorados",
         })),
       });
       return;
@@ -518,6 +548,12 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
         },
         user: {
           include: {
+            appointments: {
+              include: {
+                representative: true,
+              },
+              orderBy: { date: "desc" },
+            },
             role: {
               include: {
                 rolePermissions: {
@@ -599,8 +635,25 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
           adendas: exp.adendas,
           devengamiento: exp.devengamiento,
         })),
+        // Caso 3: Búsqueda directa por ID de doctorando
         permissions: ["PROCESOS_VER", "ESTUDIANTES_VER"],
-        appointments: [],
+        appointments: doctorandoDirecto.user?.appointments
+          ? doctorandoDirecto.user.appointments.map((a) => ({
+              id: a.id,
+              date: a.date,
+              startTime: a.startTime,
+              subject: a.subject,
+              notes: a.notes || null,
+              attendedBy: a.attendedBy || null,
+              attendedAt: a.attendedAt || null,
+              notesUpdatedBy: a.notesUpdatedBy || null,
+              notesUpdatedAt: a.notesUpdatedAt || null,
+              status: a.status,
+              representative: a.representative?.name || "Asesor UGD",
+              representativeTitle: a.representative?.title || "Analista UGD",
+              representativeLocation: a.representative?.location || "Unidad de Gestión de Doctorados",
+            }))
+          : [],
       });
       return;
     }
@@ -869,6 +922,19 @@ export async function updateUser(req: AuthenticatedRequest, res: Response): Prom
           },
         });
 
+        if (!updatedUser.isActive) {
+          sseManager.sendToUser(
+            updatedUser.id,
+            "user:disabled",
+            {
+              code: "ACCOUNT_DISABLED",
+              userId: updatedUser.id,
+              timestamp: new Date().toISOString(),
+            },
+            250
+          );
+        }
+
         res.json({
           id: updatedUser.id,
           full_name: updatedUser.name,
@@ -888,6 +954,19 @@ export async function updateUser(req: AuthenticatedRequest, res: Response): Prom
           isActive: activeState !== undefined ? Boolean(activeState) : undefined,
         },
       });
+
+      if (!updatedUser.isActive) {
+        sseManager.sendToUser(
+          updatedUser.id,
+          "user:disabled",
+          {
+            code: "ACCOUNT_DISABLED",
+            userId: updatedUser.id,
+            timestamp: new Date().toISOString(),
+          },
+          250
+        );
+      }
 
       res.json({
         id: updatedUser.id,

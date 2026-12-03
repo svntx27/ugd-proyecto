@@ -88,6 +88,11 @@ model Appointment {
   startTime        String         @default("08:00") // "08:00", "08:30", ..., "15:30"
   startHour        Int            @default(8)
   subject          String         // Motivo de la Cita Presencial
+  notes            String?        // Conclusiones, acuerdos y notas de la cita presencial
+  attendedBy       String?        // Nombre del analista o asesor que registró los acuerdos
+  attendedAt       DateTime?      // Fecha y hora del registro de atención/acuerdos
+  notesUpdatedBy   String?        // Nombre de quien editó la nota por última vez
+  notesUpdatedAt   DateTime?      // Fecha y hora de la última edición de la nota
   status           String         @default("activa") // "activa" | "cancelada"
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt

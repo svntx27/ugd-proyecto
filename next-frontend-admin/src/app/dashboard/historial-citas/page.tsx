@@ -29,6 +29,7 @@ import { CitasFilterHeader, DatePreset, SortOrder } from "@/components/citas/Cit
 import { CitasHistoryTable } from "@/components/citas/CitasHistoryTable";
 import { CitaRescheduleModal } from "@/components/citas/CitaRescheduleModal";
 import { CitaCancelModal } from "@/components/citas/CitaCancelModal";
+import { CitaDetalleFullscreenView } from "@/components/citas/CitaDetalleFullscreenView";
 
 function toLocalDateStr(date: Date): string {
     const y = date.getFullYear();
@@ -79,8 +80,9 @@ export default function HistorialCitasPage() {
     const [currentPage, setCurrentPage] = useState<number>(1);
     const [pageSize, setPageSize] = useState<number>(10);
 
-    // Modales
+    // Modales y Vistas
     const [viewingAppointment, setViewingAppointment] = useState<Appointment | null>(null);
+    const [fullscreenAppointment, setFullscreenAppointment] = useState<Appointment | null>(null);
     const [rescheduleAppointment, setRescheduleAppointment] = useState<Appointment | null>(null);
     const [cancelAppointmentObj, setCancelAppointmentObj] = useState<Appointment | null>(null);
     const [submitting, setSubmitting] = useState(false);
@@ -416,7 +418,7 @@ export default function HistorialCitasPage() {
         toast.success(`Exportadas ${filteredAppointments.length} citas exitosamente.`);
     };
 
-    const handleRescheduleSubmit = async (rescheduleDate: string, rescheduleSlot: string) => {
+    const handleRescheduleSubmit = async (rescheduleDate: string, rescheduleSlot: string, newRepId?: number) => {
         if (!rescheduleAppointment || !rescheduleDate || !rescheduleSlot) return;
 
         const statusMeta = getAppointmentStatusMeta(rescheduleAppointment.estado);
@@ -431,7 +433,8 @@ export default function HistorialCitasPage() {
             await AppointmentService.adminRescheduleAppointment(
                 rescheduleAppointment.id,
                 rescheduleDate,
-                rescheduleSlot
+                rescheduleSlot,
+                newRepId
             );
             toast.success("Cita presencial modificada exitosamente.");
             setRescheduleAppointment(null);
@@ -475,6 +478,21 @@ export default function HistorialCitasPage() {
             setCancelAppointmentObj(target);
         }
     };
+
+    if (fullscreenAppointment) {
+        return (
+            <CitaDetalleFullscreenView
+                appointment={fullscreenAppointment}
+                onBack={() => setFullscreenAppointment(null)}
+                onAppointmentUpdated={(updatedApp) => {
+                    setFullscreenAppointment((prev) => (prev ? { ...prev, ...updatedApp } : updatedApp));
+                    setAppointments((prev) =>
+                        prev.map((a) => (a.id === updatedApp.id ? { ...a, ...updatedApp } : a))
+                    );
+                }}
+            />
+        );
+    }
 
     return (
         <div className="space-y-5 pb-12">
@@ -603,6 +621,10 @@ export default function HistorialCitasPage() {
                 appointment={viewingAppointment}
                 onDelete={handleDeleteFromViewModal}
                 isDeleting={submitting}
+                onOpenFullscreen={(app) => {
+                    setViewingAppointment(null);
+                    setFullscreenAppointment(app);
+                }}
             />
 
             {/* Modal Reagendar */}
@@ -613,6 +635,7 @@ export default function HistorialCitasPage() {
                 onConfirm={handleRescheduleSubmit}
                 isSubmitting={submitting}
                 slotOptions={slotOptions}
+                representatives={representatives}
                 getNormalizedDate={getNormalizedDate}
                 getNormalizedTime={getNormalizedTime}
             />

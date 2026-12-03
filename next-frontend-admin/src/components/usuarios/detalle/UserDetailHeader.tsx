@@ -51,29 +51,51 @@ export function UserDetailHeader({
     onOpenToggleModal,
 }: UserDetailHeaderProps) {
     const roleMeta = getRoleMeta(roleCode);
+    const hasToggleOrInvite = isPre || (canEditUsers && roleCode !== "DESARROLLADOR");
 
     return (
         <div className="space-y-4">
-            {/* 1. Barra de Navegación y Acciones Rápidas */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-                <button
-                    type="button"
-                    onClick={onBack}
-                    className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-primary hover:text-primary-deep transition-colors group cursor-pointer w-fit"
-                >
-                    <div className="p-1.5 rounded-lg bg-accent border border-border-strong group-hover:bg-accent-hover transition-colors">
-                        <ArrowLeft className="w-4 h-4 text-accent-foreground" />
-                    </div>
-                    <span>Volver al Directorio de Usuarios</span>
-                </button>
+            {/* 1. Barra de Navegación y Acciones Rápidas (100% Optimizada para Móvil y Desktop) */}
+            <div className="space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-3 pt-2">
+                {/* Fila 1 en Móvil: Volver al Directorio (izq) y Acción Primaria Actualizar Datos (der) */}
+                <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={onBack}
+                        className="rounded-xl border-border bg-card hover:bg-surface-subtle text-xs font-medium text-foreground-soft hover:text-foreground shadow-2xs gap-1.5 sm:gap-2 cursor-pointer transition-all group shrink-0"
+                        title="Volver al Directorio de Usuarios"
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5 text-primary transition-transform group-hover:-translate-x-0.5" />
+                        <span className="hidden xs:inline sm:inline">Volver al Directorio</span>
+                        <span className="xs:hidden sm:hidden">Volver</span>
+                    </Button>
 
-                <div className="flex items-center gap-2 flex-wrap">
-                    {/* Botón Actualizar Datos (Abre pantalla completa) */}
+                    {/* Botón Primario 'Actualizar Datos' colocado estratégicamente en la primera fila en móvil */}
                     {canEditUsers && (
                         <Button
                             type="button"
                             onClick={onStartEditing}
-                            className="bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-medium gap-1.5 shadow-2xs cursor-pointer"
+                            className="sm:hidden bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-medium gap-1.5 shadow-2xs cursor-pointer shrink-0"
+                        >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Actualizar Datos</span>
+                        </Button>
+                    )}
+                </div>
+
+                {/* Fila 2 en Móvil (Grid 50/50 balanceado) / Barra Continua en Desktop */}
+                <div
+                    className={`grid ${
+                        hasToggleOrInvite ? "grid-cols-2" : "grid-cols-1"
+                    } sm:flex sm:items-center gap-2 w-full sm:w-auto`}
+                >
+                    {/* Botón Primario 'Actualizar Datos' en posición estándar para Desktop/Tablet */}
+                    {canEditUsers && (
+                        <Button
+                            type="button"
+                            onClick={onStartEditing}
+                            className="hidden sm:inline-flex bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-medium gap-1.5 shadow-2xs cursor-pointer"
                         >
                             <Pencil className="w-3.5 h-3.5" />
                             <span>Actualizar Datos</span>
@@ -86,22 +108,23 @@ export function UserDetailHeader({
                         variant="outline"
                         onClick={onPrint}
                         title="Descargar o imprimir ficha técnica oficial en formato PDF (A4)"
-                        className="rounded-xl border-border bg-card hover:bg-surface-subtle text-xs font-medium text-foreground-soft shadow-2xs gap-1.5 cursor-pointer transition-all"
+                        className="w-full sm:w-auto justify-center rounded-xl border-border bg-card hover:bg-surface-subtle text-xs font-medium text-foreground-soft shadow-2xs gap-1.5 cursor-pointer transition-all"
                     >
                         <Printer className="w-3.5 h-3.5 text-primary" />
-                        <span>Imprimir Ficha (PDF)</span>
+                        <span className="hidden sm:inline">Imprimir Ficha (PDF)</span>
+                        <span className="sm:hidden">Imprimir (PDF)</span>
                     </Button>
 
                     {/* Botón de Invitación para Pre-registrados */}
                     {isPre ? (
-                        <div className="relative group/inv">
+                        <div className="relative group/inv w-full sm:w-auto">
                             <Button
                                 type="button"
                                 disabled
-                                className="rounded-xl border border-border bg-surface-subtle text-muted-subtle opacity-75 cursor-not-allowed text-xs font-medium gap-1.5 shadow-none"
+                                className="w-full sm:w-auto justify-center rounded-xl border border-border bg-surface-subtle text-muted-subtle opacity-75 cursor-not-allowed text-xs font-medium gap-1.5 shadow-none"
                             >
                                 <Send className="w-3.5 h-3.5" />
-                                <span>Enviar Invitación</span>
+                                <span className="truncate">Enviar Invitación</span>
                             </Button>
                             <span className="absolute right-0 -top-8 hidden group-hover/inv:flex items-center bg-foreground text-white text-[10px] font-medium px-2.5 py-1 rounded-md shadow-lg whitespace-nowrap z-30 pointer-events-none">
                                 Próximamente: El estudiante autogestiona su clave
@@ -111,14 +134,17 @@ export function UserDetailHeader({
                         <Button
                             type="button"
                             onClick={onOpenToggleModal}
-                            className={`rounded-xl text-xs font-medium gap-1.5 shadow-2xs cursor-pointer ${
+                            className={`w-full sm:w-auto justify-center rounded-xl text-xs font-medium gap-1.5 shadow-2xs cursor-pointer ${
                                 isActive
                                     ? "bg-card border border-destructive-border hover:bg-destructive-bg text-destructive"
                                     : "bg-card border border-success-border hover:bg-success-bg text-success"
                             }`}
                         >
                             {isActive ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
-                            <span>{isActive ? "Inhabilitar Cuenta" : "Activar Cuenta"}</span>
+                            <span className="hidden sm:inline">
+                                {isActive ? "Inhabilitar Cuenta" : "Activar Cuenta"}
+                            </span>
+                            <span className="sm:hidden">{isActive ? "Inhabilitar" : "Activar"}</span>
                         </Button>
                     ) : null}
                 </div>

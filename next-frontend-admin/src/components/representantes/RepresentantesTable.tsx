@@ -162,17 +162,31 @@ export function RepresentantesTable({
 
                                     {/* Columna 4: Estado */}
                                     <td className="py-3.5 px-4 text-center">
-                                        {isActive ? (
-                                            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
-                                                <span className="w-2 h-2 rounded-full bg-success-dot inline-block animate-pulse"></span>
-                                                <span>Activo</span>
-                                            </div>
-                                        ) : (
-                                            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-destructive-text">
-                                                <span className="w-2 h-2 rounded-full bg-destructive inline-block"></span>
-                                                <span>Pausado</span>
-                                            </div>
-                                        )}
+                                        <div className="flex flex-col items-center gap-1">
+                                            {isActive ? (
+                                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-success-bg border border-success-border text-success">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-success-dot animate-pulse"></span>
+                                                    <span>Turnos Activos</span>
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-bg border border-warning-border text-warning-text">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-warning-dot"></span>
+                                                    <span>Turnos Pausados</span>
+                                                </span>
+                                            )}
+
+                                            {rep.userIsActive !== false ? (
+                                                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-foreground-soft">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-success-dot"></span>
+                                                    <span>Panel Habilitado</span>
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-destructive-bg border border-destructive-border text-destructive">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-destructive"></span>
+                                                    <span>Panel Bloqueado</span>
+                                                </span>
+                                            )}
+                                        </div>
                                     </td>
 
                                     {/* Columna 5: Acciones */}
@@ -240,17 +254,29 @@ export function RepresentantesTable({
                                     </div>
                                 </div>
 
-                                <div className="shrink-0 pt-0.5">
+                                <div className="shrink-0 pt-0.5 flex flex-col items-end gap-1">
                                     {isActive ? (
-                                        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
-                                            <span className="w-2 h-2 rounded-full bg-success-dot inline-block animate-pulse"></span>
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-success-bg border border-success-border text-success">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-success-dot animate-pulse"></span>
                                             <span>Activo</span>
-                                        </div>
+                                        </span>
                                     ) : (
-                                        <div className="inline-flex items-center gap-1.5 text-xs font-medium text-destructive-text">
-                                            <span className="w-2 h-2 rounded-full bg-destructive inline-block"></span>
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-warning-bg border border-warning-border text-warning-text">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-warning-dot"></span>
                                             <span>Pausado</span>
-                                        </div>
+                                        </span>
+                                    )}
+
+                                    {rep.userIsActive !== false ? (
+                                        <span className="text-[10px] text-foreground-soft font-medium flex items-center gap-1">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-success-dot"></span>
+                                            <span>Panel</span>
+                                        </span>
+                                    ) : (
+                                        <span className="text-[10px] text-destructive font-semibold flex items-center gap-1">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-destructive"></span>
+                                            <span>Bloqueado</span>
+                                        </span>
                                     )}
                                 </div>
                             </div>

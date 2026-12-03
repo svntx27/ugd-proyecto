@@ -3,7 +3,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Appointment } from "@/services/appointment.service";
-import { Eye, Trash2, Mail, Building2, Calendar, Clock, User, AlertTriangle, Loader2 } from "lucide-react";
+import { Eye, Trash2, Mail, Building2, Calendar, Clock, User, AlertTriangle, Loader2, FileText, CheckCircle2 } from "lucide-react";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
 
 interface ViewAppointmentModalProps {
@@ -12,6 +12,7 @@ interface ViewAppointmentModalProps {
     appointment: Appointment | null;
     onDelete: (id: number) => void;
     isDeleting?: boolean;
+    onOpenFullscreen?: (app: Appointment) => void;
 }
 
 const getInitials = (name?: string | null) => {
@@ -28,7 +29,8 @@ export function ViewAppointmentModal({
     onClose,
     appointment,
     onDelete,
-    isDeleting = false
+    isDeleting = false,
+    onOpenFullscreen,
 }: ViewAppointmentModalProps) {
     if (!appointment) return null;
 
@@ -169,11 +171,32 @@ export function ViewAppointmentModal({
                                 </div>
                             </div>
                         )}
+
+                        {/* Acuerdos y Notas si existen */}
+                        {appointment.notes && (
+                            <div className="space-y-1 pt-1">
+                                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+                                    <CheckCircle2 className="w-3 h-3" /> Acuerdos Registrados Oficialmente
+                                </span>
+                                <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 text-xs text-foreground leading-relaxed whitespace-pre-wrap max-h-32 overflow-y-auto">
+                                    {appointment.notes}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
 
                 <DialogFooter className="gap-2 pt-3 border-t border-border-subtle flex-col sm:flex-row justify-between items-center">
-                    <div className="w-full sm:w-auto">
+                    <div className="w-full sm:w-auto flex items-center gap-2 flex-wrap">
+                        {onOpenFullscreen && (
+                            <Button
+                                onClick={() => onOpenFullscreen(appointment)}
+                                className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                            >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>Ver detalles de cita</span>
+                            </Button>
+                        )}
                         {canCancel && (
                             <Button
                                 onClick={() => onDelete(appointment.id)}

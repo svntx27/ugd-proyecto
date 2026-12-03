@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { UserService, UserDetail } from "@/services/user.service";
+import { UserService, UserDetail, UserAppointment } from "@/services/user.service";
+import { AppointmentService } from "@/services/appointment.service";
+import { SettingsService } from "@/services/settings.service";
 import { AuthService, AdminUser } from "@/services/auth.service";
+import { resolvePdfSigner, ResolvedPdfSigner } from "@/lib/pdf-signer.helper";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { FichaDoctoralPDF } from "@/components/usuarios/FichaDoctoralPDF";
 import { GraduationCap, AlertTriangle, ArrowLeft } from "lucide-react";
@@ -18,6 +21,7 @@ import { TabFiliacion } from "@/components/usuarios/detalle/TabFiliacion";
 import { TabUserAppointments } from "@/components/usuarios/detalle/TabUserAppointments";
 import { UserStatusModal } from "@/components/usuarios/detalle/UserStatusModal";
 import { UserDetailEditView } from "@/components/usuarios/detalle/UserDetailEditView";
+import { CitaDetalleFullscreenView } from "@/components/citas/CitaDetalleFullscreenView";
 
 const USER_APPOINTMENTS_PAGE_SIZE = 4;
 
@@ -65,10 +69,13 @@ export function UsuarioDetalleClient({ initialUser }: UsuarioDetalleClientProps 
     const [loading, setLoading] = useState(!initialUser);
     const [error, setError] = useState<string | null>(null);
     const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
+    const [pdfSigner, setPdfSigner] = useState<ResolvedPdfSigner | null>(null);
     const [activeTab, setActiveTab] = useState<UserDetailTabType>("expediente");
 
     // Modo de Pantalla Completa para Actualizar Datos (sin modales)
     const [isEditing, setIsEditing] = useState(false);
+    // Modo de Pantalla Completa para Ver y Gestionar Acuerdos de Cita (sin modales)
+    const [activeViewingAppointment, setActiveViewingAppointment] = useState<UserAppointment | null>(null);
     const [saving, setSaving] = useState(false);
     const [editForm, setEditForm] = useState({
         nombres: "",
@@ -167,6 +174,20 @@ export function UsuarioDetalleClient({ initialUser }: UsuarioDetalleClientProps 
             return;
         }
         setCurrentUser(AuthService.getCurrentUser());
+        Promise.all([
+            AppointmentService.listRepresentatives().catch(() => []),
+            SettingsService.getSettings().catch(() => []),
+        ])
+            .then(([reps, rawSettings]) => {
+                const settingsMap: Record<string, string> = {};
+                (rawSettings || []).forEach((s) => {
+                    if (s?.key) settingsMap[s.key] = s.value;
+                });
+                setPdfSigner(resolvePdfSigner(settingsMap, reps || []));
+            })
+            .catch(() => {
+                // Silencioso: FichaDoctoralPDF aplica fallback institucional genérico
+            });
         // Si no vino precargado mediante SSR o el ID de la URL es distinto, buscarlo en el cliente
         if (!user || String(user.id) !== String(userId)) {
             fetchDetail();
@@ -559,9 +580,28 @@ export function UsuarioDetalleClient({ initialUser }: UsuarioDetalleClientProps 
 
     return (
         <RoleGuard allowedRoles={["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS"]} moduleName="Ficha de Usuario">
-            <div className={`animate-fade-in space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full px-2 sm:px-0 ${isEditing ? "pb-28 lg:pb-16" : "pb-20"}`}>
-                {/* A. MODO EDICIÓN EN PANTALLA COMPLETA */}
-                {isEditing ? (
+            <div className={`animate-fade-in space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full px-2 sm:px-0 ${isEditing || activeViewingAppointment ? "pb-28 lg:pb-16" : "pb-20"}`}>
+                {/* A. MODO DETALLE Y ACUERDOS DE CITA EN PANTALLA COMPLETA */}
+                {activeViewingAppointment ? (
+                    <CitaDetalleFullscreenView
+                        appointment={activeViewingAppointment}
+                        user={user}
+                        currentUser={currentUser}
+                        onBack={() => setActiveViewingAppointment(null)}
+                        onAppointmentUpdated={(updatedApp) => {
+                            setActiveViewingAppointment((prev) => (prev ? { ...prev, ...updatedApp } : updatedApp));
+                            setUser((prev) => {
+                                if (!prev || !prev.appointments) return prev;
+                                return {
+                                    ...prev,
+                                    appointments: prev.appointments.map((a) =>
+                                        a.id === updatedApp.id ? { ...a, ...updatedApp } : a
+                                    ),
+                                };
+                            });
+                        }}
+                    />
+                ) : isEditing ? (
                     <UserDetailEditView
                         fullName={fullName}
                         isDoctorando={isDoctorando}
@@ -644,6 +684,7 @@ export function UsuarioDetalleClient({ initialUser }: UsuarioDetalleClientProps 
                                         setAppointmentsPagination({ userId, page: nextPage })
                                     }
                                     formatDate={formatDate}
+                                    onSelectAppointment={setActiveViewingAppointment}
                                 />
                             )}
                         </div>
@@ -663,7 +704,8 @@ export function UsuarioDetalleClient({ initialUser }: UsuarioDetalleClientProps 
                         {user && (
                             <FichaDoctoralPDF
                                 user={user}
-                                emitidoPor={currentUser?.full_name || "Personal Técnico UGD UCE"}
+                                emitidoPor={(currentUser as any)?.name || currentUser?.full_name || "Personal Técnico UGD UCE"}
+                                signer={pdfSigner}
                             />
                         )}
                     </>

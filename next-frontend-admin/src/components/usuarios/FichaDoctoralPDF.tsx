@@ -2,10 +2,13 @@
 
 import React from "react";
 import { UserDetail, AdendaContrato, Devengamiento } from "@/services/user.service";
+import { ResolvedPdfSigner } from "@/lib/pdf-signer.helper";
 
 interface FichaDoctoralPDFProps {
     user: UserDetail;
     emitidoPor?: string;
+    directorNombre?: string | null;
+    signer?: ResolvedPdfSigner | null;
     folio?: string;
 }
 
@@ -20,8 +23,19 @@ const parseObservacionesList = (text?: string | null): string[] => {
 export const FichaDoctoralPDF: React.FC<FichaDoctoralPDFProps> = ({
     user,
     emitidoPor = "Personal Técnico UGD UCE",
+    directorNombre,
+    signer,
     folio,
 }) => {
+    const resolvedName = signer ? signer.signerName : directorNombre ?? null;
+    const resolvedTitle = signer
+        ? signer.signerTitle
+        : directorNombre
+        ? "Director de la Unidad de Gestión de Doctorados (UGD)"
+        : "Dirección de la Unidad de Gestión de Doctorados (UGD)";
+    const resolvedDepartment = signer
+        ? signer.signerDepartment
+        : "Dirección General de Posgrado • Universidad Central del Ecuador";
     const fullName = user.full_name || user.name || "Sin nombre registrado";
     const demograficos = user.demograficos;
     const academico = user.academico;
@@ -497,48 +511,33 @@ export const FichaDoctoralPDF: React.FC<FichaDoctoralPDFProps> = ({
                     )}
                 </section>
 
-                {/* 7. SECCIÓN VI: DILIGENCIA Y VALIDACIÓN INSTITUCIONAL */}
-                <section className="mt-6 pt-3 border-t border-gray-300 print-avoid-break">
-                    <div className="grid grid-cols-2 gap-10 text-center">
-                        {/* Firma del Responsable */}
-                        <div className="space-y-1">
-                            <div className="h-14 flex items-end justify-center">
-                                <div className="w-56 border-b border-black"></div>
-                            </div>
-                            <p className="font-bold text-[8.5pt] uppercase text-[#111111]">
-                                {emitidoPor}
-                            </p>
-                            <p className="text-[7.5pt] text-gray-600">
-                                Responsable de Emisión / Analista UGD
-                            </p>
-                            <p className="text-[7pt] text-gray-500">
-                                Unidad de Gestión de Doctorados (UGD)
-                            </p>
+                {/* 7. SECCIÓN VI: DILIGENCIA Y FIRMA ELECTRÓNICA DE DIRECCIÓN UGD */}
+                <section className="mt-6 pt-4 border-t border-gray-300 print-avoid-break">
+                    <div className="flex flex-col items-center justify-center text-center">
+                        {/* Espacio limpio reservado para estampado QR / Firma Electrónica (FirmaEC) */}
+                        <div className="h-24 w-72 flex items-end justify-center">
+                            <div className="w-64 border-b border-black"></div>
                         </div>
-
-                        {/* Sello Oficial UGD */}
-                        <div className="space-y-1">
-                            <div className="h-14 flex items-center justify-center">
-                                <div className="w-24 h-14 border-2 border-dashed border-[#172D4D]/35 rounded flex items-center justify-center text-[7pt] text-[#172D4D]/70 uppercase font-bold tracking-wider">
-                                    Sello Oficial UGD
-                                </div>
-                            </div>
-                            <p className="font-bold text-[8.5pt] uppercase text-[#111111]">
-                                Dirección General de Posgrado
+                        {resolvedName && (
+                            <p className="mt-1.5 font-bold text-[8.5pt] uppercase text-[#111111]">
+                                {resolvedName}
                             </p>
-                            <p className="text-[7.5pt] text-gray-600">
-                                Universidad Central del Ecuador
-                            </p>
-                            <p className="text-[7pt] text-gray-500">
-                                Quito - Ecuador
-                            </p>
-                        </div>
+                        )}
+                        <p className={`${resolvedName ? "text-[7.5pt] font-semibold text-[#222222]" : "mt-1.5 font-bold text-[8.5pt] uppercase text-[#111111]"}`}>
+                            {resolvedTitle}
+                        </p>
+                        <p className="text-[7pt] text-gray-600 mt-0.5">
+                            {resolvedDepartment}
+                        </p>
+                        <p className="text-[6.5pt] text-gray-500 italic mt-0.5">
+                            Espacio reservado para Firma Electrónica Institucional
+                        </p>
                     </div>
 
                     {/* Nota Legal y Pie de Página */}
                     <div className="mt-4 pt-2 border-t border-gray-200 text-center text-[6.5pt] text-gray-500 leading-tight">
                         <p>
-                            Este documento es emitido de manera oficial y automatizada a través del Sistema Integrado de la Unidad de Gestión de Doctorados (UGD) de la Universidad Central del Ecuador.
+                            Este documento es emitido de manera oficial a través del Sistema Integrado de la Unidad de Gestión de Doctorados (UGD) — Generado por: {emitidoPor}.
                         </p>
                         <p className="mt-0.5">
                             La información aquí contenida reposa en los expedientes físicos y bases de datos institucionales. Sede Central UCE: Ciudadela Universitaria, Av. América y Av. Universitaria, Quito, Ecuador.

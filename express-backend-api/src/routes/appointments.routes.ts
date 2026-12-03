@@ -6,6 +6,7 @@ import {
   getAllAppointmentsAdmin,
   adminCancelAppointment,
   adminRescheduleAppointment,
+  updateAppointmentDetails,
 } from "../controllers/appointments.controller";
 import { authenticateToken, requireRole, type AuthenticatedRequest } from "../middleware/auth.middleware";
 import { sseManager } from "../lib/sse";
@@ -63,6 +64,19 @@ router.patch(
   authenticateToken,
   requireRole("DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"),
   adminRescheduleAppointment
+);
+
+router.patch(
+  "/admin/:id/detalles",
+  authenticateToken,
+  requireRole("DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"),
+  updateAppointmentDetails
+);
+router.patch(
+  "/admin/reservas/:id/detalles",
+  authenticateToken,
+  requireRole("DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"),
+  updateAppointmentDetails
 );
 
 export default router;
