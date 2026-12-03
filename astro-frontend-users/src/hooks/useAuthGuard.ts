@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useAuthStore, getStoredToken } from '../store/useAuthStore';
+import { cierreForzadoEnCurso } from '../lib/sesion';
 
 /**
  * Custom hook to enforce client-side route authorization and handle browser back/forward navigation.
@@ -12,6 +13,8 @@ export const useAuthGuard = (requireAuth: boolean) => {
 
     useEffect(() => {
         const checkAuth = () => {
+            // Un cierre forzado (lockdown, cuenta inhabilitada) ya está redirigiendo con su propio aviso
+            if (cierreForzadoEnCurso()) return;
             const currentToken = getStoredToken();
             if (requireAuth && !currentToken) {
                 window.location.replace('/login');
