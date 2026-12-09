@@ -13,6 +13,10 @@ interface SSEClient {
 class SSEManager {
   private clients: Map<string, SSEClient> = new Map();
 
+  getActiveClientCount(): number {
+    return this.clients.size;
+  }
+
   addClient(id: string, res: Response, userId?: string, roleCode?: string): void {
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache, no-transform");

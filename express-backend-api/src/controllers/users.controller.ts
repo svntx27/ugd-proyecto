@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth.middleware";
 import { resolveFacultadAndCarrera, syncExpediente } from "../services/academic.service";
 import { sseManager } from "../lib/sse";
+import { computeAppointmentStatus } from "../lib/appointment-status";
 
 /**
  * GET /users o /api/users
@@ -379,7 +380,7 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
               attendedAt: a.attendedAt || null,
               notesUpdatedBy: a.notesUpdatedBy || null,
               notesUpdatedAt: a.notesUpdatedAt || null,
-              status: a.status,
+              status: computeAppointmentStatus(a.date, a.startTime, a.startHour),
               representative: a.representative?.name || "Asesor UGD",
               representativeTitle: a.representative?.title || "Analista UGD",
               representativeLocation: a.representative?.location || "Unidad de Gestión de Doctorados",
@@ -517,7 +518,7 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
           attendedAt: a.attendedAt || null,
           notesUpdatedBy: a.notesUpdatedBy || null,
           notesUpdatedAt: a.notesUpdatedAt || null,
-          status: a.status,
+          status: computeAppointmentStatus(a.date, a.startTime, a.startHour),
           representative: a.representative?.name || "Asesor UGD",
           representativeTitle: a.representative?.title || "Analista UGD",
           representativeLocation: a.representative?.location || "Unidad de Gestión de Doctorados",
@@ -648,7 +649,7 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
               attendedAt: a.attendedAt || null,
               notesUpdatedBy: a.notesUpdatedBy || null,
               notesUpdatedAt: a.notesUpdatedAt || null,
-              status: a.status,
+              status: computeAppointmentStatus(a.date, a.startTime, a.startHour),
               representative: a.representative?.name || "Asesor UGD",
               representativeTitle: a.representative?.title || "Analista UGD",
               representativeLocation: a.representative?.location || "Unidad de Gestión de Doctorados",

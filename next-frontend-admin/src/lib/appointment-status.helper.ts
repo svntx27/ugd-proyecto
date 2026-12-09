@@ -1,5 +1,5 @@
 export interface AppointmentStatusMeta {
-    code: string;
+    code: 'ACTIVE' | 'COMPLETED';
     label: string;
     badgeClass: string;
     borderClass: string;
@@ -11,31 +11,13 @@ export interface AppointmentStatusMeta {
 export function getAppointmentStatusMeta(estado?: string): AppointmentStatusMeta {
     const raw = (estado || '').toLowerCase().trim();
 
-    if (raw === 'expired' || raw === 'expirada') {
-        return {
-            code: 'EXPIRED',
-            label: 'Expirada',
-            badgeClass: 'bg-warning-bg text-warning border-warning-border',
-            borderClass: 'border-l-warning-dot',
-            dotClass: 'bg-warning-dot',
-            timeBoxClass: 'bg-warning-bg border-warning-border',
-            timeTextClass: 'text-warning'
-        };
-    }
-
-    if (raw === 'cancelled' || raw === 'cancelada') {
-        return {
-            code: 'CANCELLED',
-            label: 'Cancelada',
-            badgeClass: 'bg-destructive-bg text-destructive border-destructive-border',
-            borderClass: 'border-l-destructive',
-            dotClass: 'bg-destructive',
-            timeBoxClass: 'bg-destructive-bg border-destructive-border',
-            timeTextClass: 'text-destructive'
-        };
-    }
-
-    if (raw === 'completed' || raw === 'completada' || raw === 'finalizada') {
+    if (
+        raw === 'completed' ||
+        raw === 'completada' ||
+        raw === 'finalizada' ||
+        raw === 'expired' ||
+        raw === 'expirada'
+    ) {
         return {
             code: 'COMPLETED',
             label: 'Finalizada',

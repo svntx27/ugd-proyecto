@@ -10,7 +10,15 @@ import {
     Loader2,
     UserCheck,
 } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import {
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetBody,
+    SheetTitle,
+    SheetDescription,
+    SheetFooter,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Appointment, Representative } from "@/services/appointment.service";
@@ -75,25 +83,25 @@ export function CitaRescheduleModal({
     };
 
     return (
-        <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
-            <DialogContent className="sm:max-w-lg bg-card border border-border rounded-3xl p-5 sm:p-7 shadow-2xl overflow-visible">
-                <DialogHeader className="pb-3 border-b border-border-subtle">
+        <Sheet open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()} preventClose={isSubmitting}>
+            <SheetContent size="lg" className="p-0 overflow-hidden">
+                <SheetHeader className="px-5 sm:px-6 pt-5 sm:pt-6 pb-4 mb-0 border-b border-border-subtle pr-12">
                     <div className="flex items-center gap-3">
                         <div className="p-2.5 sm:p-3 rounded-2xl bg-role-director-bg border border-role-director-border text-role-director shadow-2xs shrink-0">
                             <CalendarClock className="w-5 h-5 sm:w-6 sm:h-6" />
                         </div>
-                        <div>
-                            <DialogTitle className="text-lg sm:text-xl font-bold text-foreground tracking-tight">
+                        <div className="min-w-0">
+                            <SheetTitle className="text-lg sm:text-xl font-bold text-foreground tracking-tight">
                                 Reagendar Cita Presencial
-                            </DialogTitle>
-                            <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                            </SheetTitle>
+                            <SheetDescription className="text-xs text-muted-foreground mt-0.5">
                                 Asigna una nueva fecha y horario para el turno del estudiante.
-                            </DialogDescription>
+                            </SheetDescription>
                         </div>
                     </div>
-                </DialogHeader>
+                </SheetHeader>
 
-                <div className="space-y-4 my-2">
+                <SheetBody className="px-5 sm:px-6 py-4 space-y-4">
                     <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-border shadow-2xs space-y-2">
                         <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
                             Turno Programado Actual
@@ -139,6 +147,7 @@ export function CitaRescheduleModal({
                                 onChange={setNewSlot}
                                 options={slotOptions}
                                 placeholder="Seleccione turno..."
+                                align="right"
                             />
                         </div>
                     </div>
@@ -165,9 +174,9 @@ export function CitaRescheduleModal({
                         <Building2 className="w-3.5 h-3.5 text-primary shrink-0" />
                         <span>La cita mantendrá la sede en la Unidad de Gestión de Doctorados.</span>
                     </div>
-                </div>
+                </SheetBody>
 
-                <DialogFooter className="gap-2 pt-3 border-t border-border-subtle flex-col sm:flex-row">
+                <SheetFooter className="px-5 sm:px-6 py-4 mt-0 gap-2 border-t border-border-subtle bg-card flex-col-reverse sm:flex-row sm:items-center sm:justify-end">
                     <Button
                         variant="outline"
                         onClick={onClose}
@@ -191,8 +200,8 @@ export function CitaRescheduleModal({
                             </>
                         )}
                     </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                </SheetFooter>
+            </SheetContent>
+        </Sheet>
     );
 }

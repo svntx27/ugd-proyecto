@@ -14,7 +14,8 @@ import {
     ChevronLeft,
     ChevronRight,
     X,
-    History
+    History,
+    FileSpreadsheet
 } from "lucide-react";
 import { AuthService } from "@/services/auth.service";
 import { useSidebarStore } from "@/store/sidebarStore";
@@ -58,6 +59,12 @@ const navItems: NavItem[] = [
         href: "/dashboard/usuarios",
         icon: Users,
         allowedRoles: ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS"],
+    },
+    {
+        name: "Reportes",
+        href: "/dashboard/reportes",
+        icon: FileSpreadsheet,
+        allowedRoles: ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"],
     },
     {
         name: "Ajustes",

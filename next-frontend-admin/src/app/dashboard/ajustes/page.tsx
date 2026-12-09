@@ -20,7 +20,15 @@ import { SettingsSaveBar } from "@/components/ajustes/SettingsSaveBar";
 import { HorariosConfigSection } from "@/components/ajustes/HorariosConfigSection";
 import { SystemBannerSection } from "@/components/ajustes/SystemBannerSection";
 import { DocumentSignerSection } from "@/components/ajustes/DocumentSignerSection";
-import { DatabaseBackupSection } from "@/components/ajustes/DatabaseBackupSection";
+import {
+    DatabaseBackupSection,
+    type SystemExportAction,
+} from "@/components/ajustes/DatabaseBackupSection";
+import {
+    exportSystemAuditCsv,
+    exportSystemAuditExcel,
+    exportSystemAuditPdf,
+} from "@/lib/system-audit-export.helper";
 import { PDF_SIGNER_DEFAULT_SETTINGS } from "@/lib/pdf-signer.helper";
 import { BANNER_DEFAULT_SETTINGS, isBannerScheduleInvalid } from "@/lib/banner-config.helper";
 
@@ -98,9 +106,11 @@ export default function AjustesPage() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
-    // Modal de Backup DB
+    // Modal de Respaldos DB y Auditoría
     const [backupModalOpen, setBackupModalOpen] = useState(false);
+    const [selectedExportAction, setSelectedExportAction] = useState<SystemExportAction | null>(null);
     const [adminPassword, setAdminPassword] = useState("");
+    const [includePasswordHashes, setIncludePasswordHashes] = useState(true);
     const [downloadingBackup, setDownloadingBackup] = useState(false);
 
     const fetchSettings = async () => {
@@ -171,23 +181,66 @@ export default function AjustesPage() {
         toast.info("Cambios descartados");
     };
 
+    const handleRequestExport = (action: SystemExportAction) => {
+        setSelectedExportAction(action);
+        setIncludePasswordHashes(true);
+        setAdminPassword("");
+        setBackupModalOpen(true);
+    };
+
     const handleDownloadBackupSubmit = async () => {
         if (!adminPassword) {
             toast.error("Debes ingresar tu contraseña");
             return;
         }
+        if (!selectedExportAction) return;
 
         setDownloadingBackup(true);
         try {
-            await SettingsService.downloadDatabaseBackup(adminPassword);
-            toast.success("Respaldo de base de datos generado y descargado correctamente");
+            switch (selectedExportAction) {
+                case "backup_json":
+                    await SettingsService.downloadDatabaseBackup(adminPassword);
+                    toast.success("Respaldo JSON generado y descargado correctamente");
+                    break;
+                case "backup_sql":
+                    await SettingsService.downloadDatabaseSqlBackup(adminPassword, includePasswordHashes);
+                    toast.success(
+                        includePasswordHashes
+                            ? "Respaldo SQL completo (con hashes bcrypt) descargado correctamente"
+                            : "Respaldo SQL sanitizado (sin hashes) descargado correctamente"
+                    );
+                    break;
+                case "backup_schema":
+                    await SettingsService.downloadDatabaseSchemaSql(adminPassword);
+                    toast.success("Schema SQL de tablas descargado correctamente");
+                    break;
+                case "audit_pdf": {
+                    const snapshot = await SettingsService.getSystemAuditSnapshot(adminPassword);
+                    await exportSystemAuditPdf(snapshot);
+                    toast.success("Informe técnico de auditoría en PDF generado correctamente");
+                    break;
+                }
+                case "audit_excel": {
+                    const snapshot = await SettingsService.getSystemAuditSnapshot(adminPassword);
+                    exportSystemAuditExcel(snapshot);
+                    toast.success("Libro Excel (.xlsx) de auditoría generado correctamente");
+                    break;
+                }
+                case "audit_csv": {
+                    const snapshot = await SettingsService.getSystemAuditSnapshot(adminPassword);
+                    exportSystemAuditCsv(snapshot);
+                    toast.success("Archivo CSV de auditoría generado correctamente");
+                    break;
+                }
+            }
             setBackupModalOpen(false);
             setAdminPassword("");
+            setSelectedExportAction(null);
         } catch (error: unknown) {
             const message =
                 error instanceof Error
                     ? error.message
-                    : "Contraseña incorrecta o error al generar respaldo";
+                    : "Contraseña incorrecta o error al generar la exportación";
             toast.error(message);
         } finally {
             setDownloadingBackup(false);
@@ -226,7 +279,7 @@ export default function AjustesPage() {
             items.push({
                 id: "sistema",
                 label: "Respaldos y Sistema",
-                description: "Exportación estructural de base de datos PostgreSQL.",
+                description: "Respaldos SQL/Schema/JSON y reportes técnicos de auditoría.",
                 icon: Database,
                 badge: "Técnico",
             });
@@ -292,14 +345,18 @@ export default function AjustesPage() {
                             {activeTab === "sistema" && isDeveloper && (
                                 <DatabaseBackupSection
                                     isDeveloper={isDeveloper}
-                                    onOpenBackupModal={() => setBackupModalOpen(true)}
+                                    onRequestExport={handleRequestExport}
+                                    selectedAction={selectedExportAction}
                                     isOpen={backupModalOpen}
                                     onClose={() => {
                                         setBackupModalOpen(false);
                                         setAdminPassword("");
+                                        setSelectedExportAction(null);
                                     }}
                                     adminPassword={adminPassword}
                                     onPasswordChange={setAdminPassword}
+                                    includePasswordHashes={includePasswordHashes}
+                                    onIncludePasswordHashesChange={setIncludePasswordHashes}
                                     onSubmit={handleDownloadBackupSubmit}
                                     downloadingBackup={downloadingBackup}
                                 />

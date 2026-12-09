@@ -56,10 +56,33 @@ try {
     </main>
 
     {showNavbar && (
-      <footer class="py-8 border-t border-border-subtle mt-auto bg-surface-subtle/50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center text-xs text-muted gap-2 text-center sm:text-left">
-          <p>&copy; {new Date().getFullYear()} Universidad Central del Ecuador &bull; Unidad de Gestión de Doctorados (UGD)</p>
-          <p class="font-light">Facultad de Ingeniería y Ciencias Aplicadas</p>
+      <footer class="mt-auto border-t border-border bg-surface">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5 text-center sm:text-left">
+            <span class="font-serif text-lg font-bold tracking-tight text-primary select-none">
+              UGD
+            </span>
+            <span class="hidden sm:block h-5 w-px bg-border" aria-hidden="true"></span>
+            <div class="flex flex-col">
+              <span class="text-xs font-semibold tracking-tight text-text-main">
+                Unidad de Gestión de Doctorados
+              </span>
+              <span class="text-[11px] text-muted">
+                Universidad Central del Ecuador
+              </span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center sm:justify-end gap-x-2.5 gap-y-1 text-[11px] text-muted">
+            <span class="inline-flex items-center gap-1.5 font-medium text-text-body">
+              <span class="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true"></span>
+              Portal del Estudiante Doctoral
+            </span>
+            <span class="text-border" aria-hidden="true">&bull;</span>
+            <span>Quito, Ecuador</span>
+            <span class="text-border" aria-hidden="true">&bull;</span>
+            <span>&copy; {new Date().getFullYear()} UCE</span>
+          </div>
         </div>
       </footer>
     )}

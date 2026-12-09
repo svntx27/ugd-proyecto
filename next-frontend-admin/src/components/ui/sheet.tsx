@@ -5,42 +5,48 @@ import { createPortal } from "react-dom"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { lockBodyScroll, unlockBodyScroll } from "@/lib/body-scroll-lock"
 
 interface SheetProps {
   children: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Bloquea el cierre por Escape, clic en overlay o botón X (útil durante envíos/peticiones). */
+  preventClose?: boolean;
 }
 
-const SheetContext = React.createContext<{ isOpen: boolean; setIsOpen: (v: boolean) => void }>({ isOpen: false, setIsOpen: () => {} });
+interface SheetContextValue {
+  isOpen: boolean;
+  setIsOpen: (v: boolean) => void;
+  preventClose: boolean;
+}
 
-// Contador global para bloquear el scroll del fondo (body) mientras el panel lateral esté abierto
-let openSheetsCount = 0;
-let originalBodyOverflow = "";
+const SheetContext = React.createContext<SheetContextValue>({
+  isOpen: false,
+  setIsOpen: () => {},
+  preventClose: false,
+});
 
-function Sheet({ children, open: controlledOpen, onOpenChange }: SheetProps) {
+function Sheet({ children, open: controlledOpen, onOpenChange, preventClose = false }: SheetProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
   const isControlled = controlledOpen !== undefined;
   const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
 
   const handleSetOpen = React.useCallback((val: boolean) => {
+    if (!val && preventClose) return;
     if (!isControlled) {
       setUncontrolledOpen(val);
     }
     onOpenChange?.(val);
-  }, [isControlled, onOpenChange]);
+  }, [isControlled, onOpenChange, preventClose]);
 
   React.useEffect(() => {
     if (!isOpen) return;
 
-    if (openSheetsCount === 0) {
-      originalBodyOverflow = document.body.style.overflow || "";
-      document.body.style.overflow = "hidden";
-    }
-    openSheetsCount++;
+    lockBodyScroll();
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !preventClose) {
         handleSetOpen(false);
       }
     };
@@ -49,16 +55,12 @@ function Sheet({ children, open: controlledOpen, onOpenChange }: SheetProps) {
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      openSheetsCount--;
-      if (openSheetsCount <= 0) {
-        openSheetsCount = 0;
-        document.body.style.overflow = originalBodyOverflow;
-      }
+      unlockBodyScroll();
     };
-  }, [isOpen, handleSetOpen]);
+  }, [isOpen, handleSetOpen, preventClose]);
 
   return (
-    <SheetContext.Provider value={{ isOpen, setIsOpen: handleSetOpen }}>
+    <SheetContext.Provider value={{ isOpen, setIsOpen: handleSetOpen, preventClose }}>
       {children}
     </SheetContext.Provider>
   );
@@ -75,8 +77,30 @@ function SheetTrigger({ children }: { asChild?: boolean; children: React.ReactNo
 
 const TRANSITION_MS = 180;
 
-function SheetContent({ className, children }: { className?: string; children: React.ReactNode }) {
-  const { isOpen, setIsOpen } = React.useContext(SheetContext);
+const SHEET_SIZE_CLASSES = {
+  sm: "max-w-sm",
+  md: "max-w-md",
+  lg: "max-w-lg",
+  xl: "max-w-xl",
+} as const;
+
+export type SheetSize = keyof typeof SHEET_SIZE_CLASSES;
+
+interface SheetContentProps {
+  className?: string;
+  children: React.ReactNode;
+  size?: SheetSize;
+  /** Permite ocultar el botón X superior derecho cuando el contenido provee su propio control. */
+  hideCloseButton?: boolean;
+}
+
+function SheetContent({
+  className,
+  children,
+  size = "md",
+  hideCloseButton = false,
+}: SheetContentProps) {
+  const { isOpen, setIsOpen, preventClose } = React.useContext(SheetContext);
   const [shouldRender, setShouldRender] = React.useState(false);
   const [isVisible, setIsVisible] = React.useState(false);
 
@@ -117,7 +141,9 @@ function SheetContent({ className, children }: { className?: string; children: R
     >
       {/* Overlay ligero sin backdrop-blur para evitar repintados costosos en GPU */}
       <div
-        onClick={() => setIsOpen(false)}
+        onClick={() => {
+          if (!preventClose) setIsOpen(false);
+        }}
         className={cn(
           "fixed inset-0 bg-foreground/35 transition-opacity duration-[180ms] ease-out motion-reduce:transition-none",
           isVisible ? "opacity-100" : "opacity-0"
@@ -129,20 +155,27 @@ function SheetContent({ className, children }: { className?: string; children: R
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-10 w-full max-w-md bg-card border-l border-border p-6 shadow-xl overflow-y-auto text-foreground flex flex-col h-full transition-[opacity,transform] duration-[180ms] ease-out motion-reduce:transition-none",
+          "relative z-10 w-full bg-card border-l border-border p-6 shadow-xl overflow-y-auto text-foreground flex flex-col h-full transition-[opacity,transform] duration-[180ms] ease-out motion-reduce:transition-none",
+          SHEET_SIZE_CLASSES[size],
           isVisible ? "opacity-100 translate-x-0" : "opacity-0 translate-x-2",
           className
         )}
       >
-        <button
-          type="button"
-          onClick={() => setIsOpen(false)}
-          className="absolute top-4 right-4 text-muted-subtle hover:text-foreground p-1.5 rounded-xl hover:bg-surface-hover transition-colors cursor-pointer"
-          title="Cerrar"
-          aria-label="Cerrar panel"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        {!hideCloseButton && (
+          <button
+            type="button"
+            disabled={preventClose}
+            onClick={() => setIsOpen(false)}
+            className={cn(
+              "absolute top-4 right-4 text-muted-subtle hover:text-foreground p-1.5 rounded-xl hover:bg-surface-hover transition-colors",
+              preventClose ? "opacity-40 cursor-not-allowed pointer-events-none" : "cursor-pointer"
+            )}
+            title="Cerrar"
+            aria-label="Cerrar panel"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
         {children}
       </div>
     </div>,
@@ -151,7 +184,11 @@ function SheetContent({ className, children }: { className?: string; children: R
 }
 
 function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("flex flex-col gap-1.5 mb-4", className)} {...props} />;
+  return <div className={cn("flex flex-col gap-1.5 mb-4 pr-8 shrink-0", className)} {...props} />;
+}
+
+function SheetBody({ className, ...props }: React.ComponentProps<"div">) {
+  return <div className={cn("flex-1 min-h-0 overflow-y-auto", className)} {...props} />;
 }
 
 function SheetTitle({ className, ...props }: React.ComponentProps<"h3">) {
@@ -163,7 +200,16 @@ function SheetDescription({ className, ...props }: React.ComponentProps<"p">) {
 }
 
 function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("flex flex-col gap-2 mt-auto", className)} {...props} />;
+  return <div className={cn("flex flex-col gap-2 mt-auto shrink-0", className)} {...props} />;
 }
 
-export { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter };
+export {
+  Sheet,
+  SheetTrigger,
+  SheetContent,
+  SheetHeader,
+  SheetBody,
+  SheetTitle,
+  SheetDescription,
+  SheetFooter,
+};

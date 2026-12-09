@@ -48,12 +48,12 @@ const ajustesBanner = extraerAjustesBanner(settings);
     <BannerInstitucional client:load ajustes={ajustesBanner} lugar="portal" enVivo className="mb-6" transition:persist="banner-institucional" />
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-      <aside class="hidden lg:block lg:col-span-3 sticky top-28 pr-6 border-r border-border-subtle">
+      <aside class="hidden lg:block lg:col-span-3 sticky top-28 pr-6 border-r border-border">
         <nav aria-label="Secciones del panel" class="space-y-7">
           {
             MENU_PANEL.map((g) => (
               <div>
-                <p class="pb-3 mb-2 border-b border-border-subtle text-[11px] font-semibold uppercase tracking-widest text-muted">{g.grupo}</p>
+                <p class="pb-3 mb-2 border-b border-border text-[11px] font-semibold uppercase tracking-widest text-muted">{g.grupo}</p>
                 <ul class="space-y-0.5">
                   {g.items.map((item) => {
                     const Icono = ICONOS_MENU[item.id];

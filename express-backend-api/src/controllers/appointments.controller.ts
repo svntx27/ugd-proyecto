@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth.middleware";
 import { VALID_TIME_SLOTS } from "./representatives.controller";
 import { getSystemStatus } from "../lib/system-status";
+import { computeAppointmentStatus, isAppointmentPast } from "../lib/appointment-status";
 
 export async function createAppointment(req: AuthenticatedRequest, res: Response): Promise<void> {
   try {
@@ -179,41 +180,9 @@ export async function getUserAppointments(req: AuthenticatedRequest, res: Respon
       orderBy: [{ date: "desc" }, { startTime: "desc" }],
     });
 
-    const nowStr = new Date().toLocaleString("en-US", { timeZone: "America/Guayaquil" });
-    const now = new Date(nowStr);
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
     const formatted = rawAppointments.map((a) => {
-      let status = "expired";
       const startTimeStr = String(a.startTime || `${a.startHour}:00`);
-
-      try {
-        const parts = a.date.split("-");
-        const yearPart = Number(parts[0] || "2026");
-        const monthPart = Number(parts[1] || "1");
-        const dayPart = Number(parts[2] || "1");
-        const resDate = new Date(yearPart, monthPart - 1, dayPart);
-
-        if (resDate.getTime() > today.getTime()) {
-          status = "active";
-        } else if (resDate.getTime() === today.getTime()) {
-          const slotParts = startTimeStr.split(":");
-          const slotHour = parseInt(slotParts[0] || "8");
-          const slotMin = parseInt(slotParts[1] || "0");
-          const slotTotalMin = slotHour * 60 + slotMin;
-          const currentTotalMin = now.getHours() * 60 + now.getMinutes();
-
-          if (slotTotalMin >= currentTotalMin) {
-            status = "active";
-          }
-        }
-      } catch (e) {
-        console.error("Error parsing date:", e);
-      }
-
-      if (a.status === "cancelada") {
-        status = "cancelled";
-      }
+      const status = computeAppointmentStatus(a.date, a.startTime, a.startHour);
 
       return {
         id: a.id,
@@ -291,41 +260,9 @@ export async function getAllAppointmentsAdmin(req: AuthenticatedRequest, res: Re
       orderBy: [{ date: "desc" }, { startTime: "desc" }],
     });
 
-    const nowStr = new Date().toLocaleString("en-US", { timeZone: "America/Guayaquil" });
-    const now = new Date(nowStr);
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
     const formatted = rawAppointments.map((a) => {
-      let status = "expired";
       const startTimeStr = String(a.startTime || `${a.startHour}:00`);
-
-      try {
-        const parts = a.date.split("-");
-        const yearPart = Number(parts[0] || "2026");
-        const monthPart = Number(parts[1] || "1");
-        const dayPart = Number(parts[2] || "1");
-        const resDate = new Date(yearPart, monthPart - 1, dayPart);
-
-        if (resDate.getTime() > today.getTime()) {
-          status = "active";
-        } else if (resDate.getTime() === today.getTime()) {
-          const slotParts = startTimeStr.split(":");
-          const slotHour = parseInt(slotParts[0] || "8");
-          const slotMin = parseInt(slotParts[1] || "0");
-          const slotTotalMin = slotHour * 60 + slotMin;
-          const currentTotalMin = now.getHours() * 60 + now.getMinutes();
-
-          if (slotTotalMin >= currentTotalMin) {
-            status = "active";
-          }
-        }
-      } catch (e) {
-        console.error("Error parsing date:", e);
-      }
-
-      if (a.status === "cancelada") {
-        status = "cancelled";
-      }
+      const status = computeAppointmentStatus(a.date, a.startTime, a.startHour);
 
       return {
         id: a.id,
@@ -372,19 +309,8 @@ export async function adminCancelAppointment(req: AuthenticatedRequest, res: Res
       return;
     }
 
-    const nowStr = new Date().toLocaleString("en-US", { timeZone: "America/Guayaquil" });
-    const now = new Date(nowStr);
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-    const parts = existing.date.split("-");
-    const resDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-    const startTimeStr = String(existing.startTime || `${existing.startHour}:00`);
-    const [slotHour, slotMin] = startTimeStr.split(":").map(Number);
-    const slotTotalMin = (slotHour || 8) * 60 + (slotMin || 0);
-    const currentTotalMin = now.getHours() * 60 + now.getMinutes();
-
-    if (resDate.getTime() < today.getTime() || (resDate.getTime() === today.getTime() && slotTotalMin < currentTotalMin)) {
-      res.status(400).json({ error: "No es posible cancelar una cita que ya ha expirado o finalizado." });
+    if (isAppointmentPast(existing.date, existing.startTime, existing.startHour)) {
+      res.status(400).json({ error: "No es posible cancelar una cita que ya ha finalizado." });
       return;
     }
 
@@ -428,19 +354,8 @@ export async function adminRescheduleAppointment(req: AuthenticatedRequest, res:
       return;
     }
 
-    const nowStr = new Date().toLocaleString("en-US", { timeZone: "America/Guayaquil" });
-    const now = new Date(nowStr);
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-    const parts = existing.date.split("-");
-    const resDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-    const startTimeStr = String(existing.startTime || `${existing.startHour}:00`);
-    const [slotHour, slotMin] = startTimeStr.split(":").map(Number);
-    const slotTotalMin = (slotHour || 8) * 60 + (slotMin || 0);
-    const currentTotalMin = now.getHours() * 60 + now.getMinutes();
-
-    if (resDate.getTime() < today.getTime() || (resDate.getTime() === today.getTime() && slotTotalMin < currentTotalMin)) {
-      res.status(400).json({ error: "No es posible reagendar una cita que ya ha expirado o finalizado." });
+    if (isAppointmentPast(existing.date, existing.startTime, existing.startHour)) {
+      res.status(400).json({ error: "No es posible reagendar una cita que ya ha finalizado." });
       return;
     }
 

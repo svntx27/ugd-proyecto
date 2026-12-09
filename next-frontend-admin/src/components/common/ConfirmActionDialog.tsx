@@ -19,6 +19,7 @@ export interface ConfirmActionDialogProps {
     title: string;
     description?: string;
     icon?: LucideIcon;
+    confirmIcon?: LucideIcon;
     variant?: "danger" | "primary" | "warning";
     confirmText?: string;
     cancelText?: string;
@@ -34,6 +35,7 @@ export function ConfirmActionDialog({
     title,
     description,
     icon: Icon = AlertTriangle,
+    confirmIcon,
     variant = "danger",
     confirmText = "Confirmar",
     cancelText = "Cancelar",
@@ -41,6 +43,7 @@ export function ConfirmActionDialog({
     loadingText = "Procesando...",
     children,
 }: ConfirmActionDialogProps) {
+    const ConfirmIcon = confirmIcon ?? Icon;
     const isDanger = variant === "danger";
     const isWarning = variant === "warning";
 
@@ -115,7 +118,7 @@ export function ConfirmActionDialog({
                             </>
                         ) : (
                             <>
-                                <Icon className="w-3.5 h-3.5" /> {confirmText}
+                                <ConfirmIcon className="w-3.5 h-3.5" /> {confirmText}
                             </>
                         )}
                     </Button>

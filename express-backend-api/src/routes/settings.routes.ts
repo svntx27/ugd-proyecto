@@ -1,5 +1,13 @@
 import { Router } from "express";
-import { getSettings, updateSetting, bulkUpdateSettings, exportDatabaseBackup } from "../controllers/settings.controller";
+import {
+  getSettings,
+  updateSetting,
+  bulkUpdateSettings,
+  exportDatabaseBackup,
+  exportDatabaseSqlBackup,
+  exportDatabaseSchemaSql,
+  exportSystemAuditSnapshot,
+} from "../controllers/settings.controller";
 import { authenticateToken, requireRole } from "../middleware/auth.middleware";
 
 const router = Router();
@@ -30,8 +38,29 @@ router.post(
 router.post(
   "/backup",
   authenticateToken,
-  requireRole("DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"),
+  requireRole("DESARROLLADOR"),
   exportDatabaseBackup
+);
+
+router.post(
+  "/backup/sql",
+  authenticateToken,
+  requireRole("DESARROLLADOR"),
+  exportDatabaseSqlBackup
+);
+
+router.post(
+  "/backup/schema",
+  authenticateToken,
+  requireRole("DESARROLLADOR"),
+  exportDatabaseSchemaSql
+);
+
+router.post(
+  "/audit-snapshot",
+  authenticateToken,
+  requireRole("DESARROLLADOR"),
+  exportSystemAuditSnapshot
 );
 
 export default router;

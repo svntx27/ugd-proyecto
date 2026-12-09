@@ -5,8 +5,7 @@ import React from "react";
 export interface CitasSummaryData {
     total: number;
     active: number;
-    expired: number;
-    cancelled: number;
+    completed: number;
 }
 
 export interface CitasStatsSummaryProps {
@@ -21,7 +20,7 @@ export function CitasStatsSummary({
     onSelectStatus,
 }: CitasStatsSummaryProps) {
     return (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <button
                 type="button"
                 onClick={() => onSelectStatus("all")}
@@ -55,45 +54,26 @@ export function CitasStatsSummary({
                 </span>
                 <div className="flex items-baseline justify-between mt-1">
                     <span className="text-2xl font-bold text-foreground">{stats.active}</span>
-                    <span className="text-[11px] font-medium text-primary">Activas</span>
+                    <span className="text-[11px] font-medium text-primary">Vigentes</span>
                 </div>
             </button>
 
             <button
                 type="button"
-                onClick={() => onSelectStatus("EXPIRED")}
+                onClick={() => onSelectStatus("COMPLETED")}
                 className={`text-left p-4 rounded-2xl border transition-all cursor-pointer ${
-                    selectedStatus === "EXPIRED"
-                        ? "bg-warning-bg/60 border-warning-dot ring-1 ring-warning-dot/30 shadow-xs"
+                    selectedStatus === "COMPLETED"
+                        ? "bg-info-bg/60 border-info-dot ring-1 ring-info-dot/30 shadow-xs"
                         : "bg-card border-border hover:border-border-strong"
                 }`}
             >
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-warning flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-warning-dot" />
-                    Expiradas
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-info flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-info-dot" />
+                    Finalizadas
                 </span>
                 <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-2xl font-bold text-foreground">{stats.expired}</span>
-                    <span className="text-[11px] font-medium text-warning">Concluidas</span>
-                </div>
-            </button>
-
-            <button
-                type="button"
-                onClick={() => onSelectStatus("CANCELLED")}
-                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer ${
-                    selectedStatus === "CANCELLED"
-                        ? "bg-destructive-bg/50 border-destructive ring-1 ring-destructive/25 shadow-xs"
-                        : "bg-card border-border hover:border-border-strong"
-                }`}
-            >
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-destructive flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-destructive" />
-                    Canceladas
-                </span>
-                <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-2xl font-bold text-foreground">{stats.cancelled}</span>
-                    <span className="text-[11px] font-medium text-destructive">Anuladas</span>
+                    <span className="text-2xl font-bold text-foreground">{stats.completed}</span>
+                    <span className="text-[11px] font-medium text-info">Concluidas</span>
                 </div>
             </button>
         </div>

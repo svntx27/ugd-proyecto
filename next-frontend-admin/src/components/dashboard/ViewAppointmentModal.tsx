@@ -1,9 +1,17 @@
 "use client";
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import {
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetBody,
+    SheetTitle,
+    SheetDescription,
+    SheetFooter,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Appointment } from "@/services/appointment.service";
-import { Eye, Trash2, Mail, Building2, Calendar, Clock, User, AlertTriangle, Loader2, FileText, CheckCircle2 } from "lucide-react";
+import { Eye, Trash2, Mail, Building2, Calendar, Clock, User, Loader2, FileText, CheckCircle2 } from "lucide-react";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
 
 interface ViewAppointmentModalProps {
@@ -36,17 +44,15 @@ export function ViewAppointmentModal({
 
     const statusMeta = getAppointmentStatusMeta(appointment.estado);
 
-    // Solo se permite cancelar si la cita está activa/confirmada (no expirada ni cancelada)
+    // Solo se permite cancelar si la cita está confirmada/vigente (no finalizada)
     const canCancel = statusMeta.code === 'ACTIVE';
 
     // Descripción contextual
     let descriptionText = "Registro oficial de atención presencial en la UGD.";
     if (canCancel) {
         descriptionText = "Revisa la información de la cita presencial o cancélala si es necesario.";
-    } else if (statusMeta.code === 'EXPIRED') {
-        descriptionText = "Registro histórico de cita presencial concluida / expirada.";
-    } else if (statusMeta.code === 'CANCELLED') {
-        descriptionText = "Esta cita presencial fue cancelada previamente.";
+    } else if (statusMeta.code === 'COMPLETED') {
+        descriptionText = "Registro histórico de cita presencial finalizada.";
     }
 
     // Formateo de fecha sin desfase de zona horaria
@@ -71,31 +77,31 @@ export function ViewAppointmentModal({
     const repNombre = appointment.representative_nombre || appointment.lab_nombre || `ID: ${appointment.representative_id || appointment.lab_id}`;
 
     return (
-        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-lg bg-card border border-border rounded-3xl p-5 sm:p-7 shadow-2xl overflow-hidden">
-                <DialogHeader className="pb-3 border-b border-border-subtle">
-                    <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2.5 sm:p-3 rounded-2xl bg-gold-light border border-gold-border text-gold shadow-2xs shrink-0">
-                                <Eye className="w-5 h-5 sm:w-6 sm:h-6 text-gold" />
-                            </div>
-                            <div>
-                                <DialogTitle className="text-lg sm:text-xl font-bold text-foreground tracking-tight">
-                                    Ficha de Cita Presencial
-                                </DialogTitle>
-                                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                                    {descriptionText}
-                                </DialogDescription>
-                            </div>
+        <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()} preventClose={isDeleting}>
+            <SheetContent size="lg" className="p-0 overflow-hidden">
+                <SheetHeader className="px-5 sm:px-6 pt-5 sm:pt-6 pb-4 mb-0 border-b border-border-subtle pr-12">
+                    <div className="flex items-start gap-3">
+                        <div className="p-2.5 sm:p-3 rounded-2xl bg-gold-light border border-gold-border text-gold shadow-2xs shrink-0">
+                            <Eye className="w-5 h-5 sm:w-6 sm:h-6 text-gold" />
                         </div>
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${statusMeta.badgeClass} shrink-0`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
-                            {statusMeta.label}
-                        </span>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex items-center flex-wrap gap-2">
+                                <SheetTitle className="text-lg sm:text-xl font-bold text-foreground tracking-tight">
+                                    Ficha de Cita Presencial
+                                </SheetTitle>
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusMeta.badgeClass} shrink-0`}>
+                                    <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                                    {statusMeta.label}
+                                </span>
+                            </div>
+                            <SheetDescription className="text-xs text-muted-foreground">
+                                {descriptionText}
+                            </SheetDescription>
+                        </div>
                     </div>
-                </DialogHeader>
+                </SheetHeader>
 
-                <div className="space-y-4 my-2 text-sm">
+                <SheetBody className="px-5 sm:px-6 py-4 space-y-4 text-sm">
                     {/* Ficha del Solicitante (Doctorando) */}
                     <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-border shadow-2xs space-y-2.5">
                         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
@@ -178,15 +184,15 @@ export function ViewAppointmentModal({
                                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
                                     <CheckCircle2 className="w-3 h-3" /> Acuerdos Registrados Oficialmente
                                 </span>
-                                <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 text-xs text-foreground leading-relaxed whitespace-pre-wrap max-h-32 overflow-y-auto">
+                                <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 text-xs text-foreground leading-relaxed whitespace-pre-wrap">
                                     {appointment.notes}
                                 </div>
                             </div>
                         )}
                     </div>
-                </div>
+                </SheetBody>
 
-                <DialogFooter className="gap-2 pt-3 border-t border-border-subtle flex-col sm:flex-row justify-between items-center">
+                <SheetFooter className="px-5 sm:px-6 py-4 mt-0 gap-2 border-t border-border-subtle bg-card flex-col sm:flex-row sm:justify-between sm:items-center">
                     <div className="w-full sm:w-auto flex items-center gap-2 flex-wrap">
                         {onOpenFullscreen && (
                             <Button
@@ -224,9 +230,9 @@ export function ViewAppointmentModal({
                     >
                         Cerrar
                     </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                </SheetFooter>
+            </SheetContent>
+        </Sheet>
     );
 }
 

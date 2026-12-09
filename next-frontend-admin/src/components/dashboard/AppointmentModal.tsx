@@ -1,10 +1,18 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetBody,
+    SheetTitle,
+    SheetDescription,
+    SheetFooter,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Representative, CreateBookingRequest } from "@/services/appointment.service";
-import { CalendarPlus, Clock, UserCheck, FileText, Calendar, Sparkles } from "lucide-react";
+import { CalendarPlus, Clock, UserCheck, FileText, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { CustomSelect, CustomSelectOption } from "@/components/ui/custom-select";
 import {
@@ -121,26 +129,26 @@ export function AppointmentModal({
     };
 
     return (
-        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-lg bg-card border border-border rounded-3xl p-5 sm:p-7 shadow-2xl overflow-visible">
+        <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()} preventClose={isSubmitting}>
+            <SheetContent size="lg" className="p-0 overflow-hidden">
                 {/* Cabecera de Alto Impacto */}
-                <DialogHeader className="pb-4 border-b border-border-subtle">
+                <SheetHeader className="px-5 sm:px-6 pt-5 sm:pt-6 pb-4 mb-0 border-b border-border-subtle pr-12">
                     <div className="flex items-center gap-3.5">
                         <div className="w-12 h-12 rounded-2xl bg-gold-light border border-gold-border flex items-center justify-center text-gold shadow-2xs shrink-0">
                             <CalendarPlus className="w-6 h-6 text-gold" />
                         </div>
                         <div className="min-w-0">
-                            <DialogTitle className="text-lg sm:text-xl font-serif font-bold text-foreground tracking-tight">
+                            <SheetTitle className="text-lg sm:text-xl font-serif font-bold text-foreground tracking-tight">
                                 Agendar Cita Presencial UGD
-                            </DialogTitle>
-                            <DialogDescription className="text-xs text-foreground-muted mt-0.5">
+                            </SheetTitle>
+                            <SheetDescription className="text-xs text-foreground-muted mt-0.5">
                                 Reserva un turno de atención personalizada en la Unidad de Gestión de Doctorados.
-                            </DialogDescription>
+                            </SheetDescription>
                         </div>
                     </div>
-                </DialogHeader>
+                </SheetHeader>
 
-                <div className="flex flex-col gap-4 my-2">
+                <SheetBody className="px-5 sm:px-6 py-4 flex flex-col gap-4">
                     {/* Tarjeta Ejecutiva de Fecha y Horario */}
                     <div className="bg-background p-3.5 rounded-2xl border border-border flex items-center justify-between gap-3 shadow-2xs">
                         <div className="flex items-center gap-3 min-w-0">
@@ -205,6 +213,7 @@ export function AppointmentModal({
                                 onChange={(val) => setSelectedSlot(val)}
                                 options={slotOptions}
                                 placeholder="Seleccione horario..."
+                                align="right"
                             />
                             <p className="text-[10px] text-muted-foreground truncate px-1 font-mono">
                                 Intervalo de atención: 30 minutos
@@ -228,7 +237,7 @@ export function AppointmentModal({
                             onChange={(e) => setMateria(e.target.value)}
                             maxLength={200}
                             placeholder="Describa brevemente el motivo o trámite doctoral..."
-                            className="w-full bg-card border border-border rounded-xl p-3 text-xs sm:text-sm resize-none outline-none focus:border-primary-focus focus:ring-2 focus:ring-primary/15 placeholder:text-muted-subtle h-20 text-foreground transition-all shadow-2xs leading-relaxed"
+                            className="w-full bg-card border border-border rounded-xl p-3 text-xs sm:text-sm resize-none outline-none focus:border-primary-focus focus:ring-2 focus:ring-primary/15 placeholder:text-muted-subtle h-24 text-foreground transition-all shadow-2xs leading-relaxed"
                         />
 
                         {/* Plantillas Frecuentes */}
@@ -249,28 +258,28 @@ export function AppointmentModal({
                             ))}
                         </div>
                     </div>
+                </SheetBody>
 
-                    {/* Botones de Acción */}
-                    <div className="mt-3 pt-3 border-t border-border-subtle flex items-center justify-end gap-2.5">
-                        <Button
-                            variant="outline"
-                            onClick={onClose}
-                            disabled={isSubmitting}
-                            className="rounded-xl border-border hover:bg-surface-hover text-foreground-soft text-xs sm:text-sm cursor-pointer shadow-2xs"
-                        >
-                            Cancelar
-                        </Button>
-                        <Button
-                            onClick={handleSave}
-                            disabled={isSubmitting}
-                            className="bg-primary-deep hover:bg-primary-deep-hover text-white font-semibold rounded-xl text-xs sm:text-sm px-5 py-2.5 flex items-center gap-2 shadow-xs cursor-pointer active:scale-[0.98] transition-all"
-                        >
-                            <CalendarPlus className="w-4 h-4 text-accent-hover" />
-                            <span>{isSubmitting ? "Agendando..." : "Agendar Cita UGD"}</span>
-                        </Button>
-                    </div>
-                </div>
-            </DialogContent>
-        </Dialog>
+                {/* Botones de Acción */}
+                <SheetFooter className="px-5 sm:px-6 py-4 mt-0 border-t border-border-subtle bg-card flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+                    <Button
+                        variant="outline"
+                        onClick={onClose}
+                        disabled={isSubmitting}
+                        className="rounded-xl border-border hover:bg-surface-hover text-foreground-soft text-xs sm:text-sm cursor-pointer shadow-2xs w-full sm:w-auto"
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        onClick={handleSave}
+                        disabled={isSubmitting}
+                        className="bg-primary-deep hover:bg-primary-deep-hover text-white font-semibold rounded-xl text-xs sm:text-sm px-5 py-2.5 flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.98] transition-all w-full sm:w-auto"
+                    >
+                        <CalendarPlus className="w-4 h-4 text-accent-hover" />
+                        <span>{isSubmitting ? "Agendando..." : "Agendar Cita UGD"}</span>
+                    </Button>
+                </SheetFooter>
+            </SheetContent>
+        </Sheet>
     );
 }

@@ -7,11 +7,16 @@ import { AuthService } from "@/services/auth.service";
 import {
     History,
     RefreshCw,
-    Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
+import { resolvePdfSigner } from "@/lib/pdf-signer.helper";
+import {
+    exportAppointmentsReport,
+    type ExportFormatId,
+} from "@/lib/exporters";
+import { ReportExportDropdown } from "@/components/reportes/ReportExportDropdown";
 import {
     parseScheduleConfig,
     generateTimeSlots,
@@ -86,6 +91,7 @@ export default function HistorialCitasPage() {
     const [rescheduleAppointment, setRescheduleAppointment] = useState<Appointment | null>(null);
     const [cancelAppointmentObj, setCancelAppointmentObj] = useState<Appointment | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const [exportingFormat, setExportingFormat] = useState<ExportFormatId | null>(null);
 
     const repOptions = useMemo(() => [
         { value: "all", label: "Todos los Representantes", dotClass: "bg-primary" },
@@ -100,8 +106,7 @@ export default function HistorialCitasPage() {
     const statusOptions = [
         { value: "all", label: "Todos los Estados" },
         { value: "ACTIVE", label: "Confirmadas", dotClass: "bg-primary" },
-        { value: "EXPIRED", label: "Expiradas / Finalizadas", dotClass: "bg-warning-dot" },
-        { value: "CANCELLED", label: "Canceladas", dotClass: "bg-destructive" },
+        { value: "COMPLETED", label: "Finalizadas", dotClass: "bg-info-dot" },
     ];
 
     const timeSlots = useMemo(() => {
@@ -143,21 +148,18 @@ export default function HistorialCitasPage() {
     // Resumen numérico general de citas
     const summaryStats = useMemo(() => {
         let active = 0;
-        let expired = 0;
-        let cancelled = 0;
+        let completed = 0;
 
         appointments.forEach((a) => {
             const meta = getAppointmentStatusMeta(a.estado);
             if (meta.code === "ACTIVE") active++;
-            else if (meta.code === "EXPIRED") expired++;
-            else if (meta.code === "CANCELLED") cancelled++;
+            else if (meta.code === "COMPLETED") completed++;
         });
 
         return {
             total: appointments.length,
             active,
-            expired,
-            cancelled,
+            completed,
         };
     }, [appointments]);
 
@@ -374,48 +376,72 @@ export default function HistorialCitasPage() {
         return pages;
     }, [totalPages, safeCurrentPage]);
 
-    // Exportar CSV con BOM UTF-8 para compatibilidad directa en Excel
-    const handleExportCSV = () => {
+    // Resumen legible de filtros activos para constancia en encabezados de exportación (.xls y .pdf)
+    const exportFiltersSummary = useMemo(() => {
+        const items: string[] = [];
+        if (search.trim()) {
+            items.push(`Búsqueda: "${search.trim()}"`);
+        }
+        if (selectedRepId !== "all") {
+            const rep = representatives.find((r) => r.id.toString() === selectedRepId);
+            items.push(`Asesor UGD: ${rep?.nombre || `#${selectedRepId}`}`);
+        }
+        if (selectedStatus !== "all") {
+            const st = statusOptions.find((s) => s.value === selectedStatus);
+            items.push(`Estado: ${st?.label || selectedStatus}`);
+        }
+        if (dateFrom || dateTo) {
+            items.push(`Período: ${dateFrom || "Inicio"} al ${dateTo || "Actualidad"}`);
+        }
+        if (selectedTimeFilter !== "all") {
+            const tf = timeFilterOptions.find((t) => t.value === selectedTimeFilter);
+            items.push(`Horario: ${tf?.label || selectedTimeFilter}`);
+        }
+        return items;
+    }, [search, selectedRepId, selectedStatus, dateFrom, dateTo, selectedTimeFilter, representatives, timeFilterOptions]);
+
+    // Exportar auditoría de citas en Excel 97-2003 (.xls), CSV (.csv) o PDF oficial (.pdf)
+    const handleExport = async (format: ExportFormatId) => {
         if (filteredAppointments.length === 0) {
-            toast.error("No hay citas filtradas para exportar.");
+            toast.warning("No hay citas filtradas para exportar.");
             return;
         }
 
-        const headers = ["ID", "Representante UGD", "Motivo / Consulta", "Doctorando", "Correo", "Fecha", "Horario", "Estado"];
-        const escapeCell = (val: string) => `"${val.replace(/"/g, '""')}"`;
+        setExportingFormat(format);
+        try {
+            const currentUser = AuthService.getCurrentUser();
+            let signer = null;
 
-        const rows = filteredAppointments.map((app) => {
-            const rep = app.representative_nombre || app.lab_nombre || `UGD #${app.representative_id || app.lab_id}`;
-            const student = app.usuario_nombre || app.user_nombre || "Estudiante";
-            const email = app.usuario_email || app.user_email || "";
-            const statusMeta = getAppointmentStatusMeta(app.estado);
+            if (format === "pdf") {
+                try {
+                    const settingsList = await SettingsService.getSettings();
+                    const settingsMap = settingsList.reduce<Record<string, string>>(
+                        (acc, item) => {
+                            acc[item.key] = String(item.value ?? "");
+                            return acc;
+                        },
+                        {}
+                    );
+                    signer = resolvePdfSigner(settingsMap, representatives);
+                } catch {
+                    // Fallback silencioso a firmante institucional por defecto
+                }
+            }
 
-            return [
-                app.id,
-                escapeCell(rep),
-                escapeCell(app.materia || "Sin motivo"),
-                escapeCell(student),
-                escapeCell(email),
-                getNormalizedDate(app.fecha),
-                getNormalizedTime(app.hora_inicio),
-                escapeCell(statusMeta.label),
-            ].join(",");
-        });
+            const fileName = await exportAppointmentsReport(format, filteredAppointments, {
+                title: "REPORTE DE AUDITORÍA DE CITAS PRESENCIALES — UGD",
+                filtersSummary: exportFiltersSummary,
+                generatedBy: currentUser?.full_name || null,
+                signer,
+            });
 
-        const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\r\n");
-        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        const today = toLocalDateStr(new Date());
-
-        link.setAttribute("href", url);
-        link.setAttribute("download", `citas_ugd_${today}.csv`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-
-        toast.success(`Exportadas ${filteredAppointments.length} citas exitosamente.`);
+            toast.success(`Archivo generado: ${fileName}`);
+        } catch (err: any) {
+            console.error("Error al exportar historial de citas:", err);
+            toast.error(err?.message || "No se pudo generar el archivo de exportación.");
+        } finally {
+            setExportingFormat(null);
+        }
     };
 
     const handleRescheduleSubmit = async (rescheduleDate: string, rescheduleSlot: string, newRepId?: number) => {
@@ -423,7 +449,7 @@ export default function HistorialCitasPage() {
 
         const statusMeta = getAppointmentStatusMeta(rescheduleAppointment.estado);
         if (statusMeta.code !== "ACTIVE") {
-            toast.error("No es posible reagendar una cita que ya ha expirado o finalizado.");
+            toast.error("No es posible reagendar una cita que ya ha finalizado.");
             setRescheduleAppointment(null);
             return;
         }
@@ -452,7 +478,7 @@ export default function HistorialCitasPage() {
 
         const statusMeta = getAppointmentStatusMeta(cancelAppointmentObj.estado);
         if (statusMeta.code !== "ACTIVE") {
-            toast.error("No es posible cancelar una cita que ya ha expirado o finalizado.");
+            toast.error("No es posible cancelar una cita que ya ha finalizado.");
             setCancelAppointmentObj(null);
             return;
         }
@@ -523,15 +549,12 @@ export default function HistorialCitasPage() {
                         <span>Actualizar</span>
                     </Button>
 
-                    <Button
-                        variant="outline"
-                        onClick={handleExportCSV}
-                        disabled={filteredAppointments.length === 0}
-                        className="rounded-xl border-gold-border bg-gold-light hover:bg-gold hover:text-white text-gold-text text-xs font-semibold h-9 px-3.5 gap-1.5 cursor-pointer transition-all shadow-2xs"
-                    >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Exportar CSV</span>
-                    </Button>
+                    <ReportExportDropdown
+                        totalRecords={filteredAppointments.length}
+                        disabled={loading}
+                        exportingFormat={exportingFormat}
+                        onExport={handleExport}
+                    />
                 </div>
             </div>
 

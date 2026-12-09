@@ -3,16 +3,13 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { cn } from "@/lib/utils"
+import { lockBodyScroll, unlockBodyScroll } from "@/lib/body-scroll-lock"
 
 interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
 }
-
-// Global counter to support multiple/nested dialogs correctly
-let openDialogsCount = 0;
-let originalBodyOverflow = "";
 
 function Dialog({ open, onOpenChange, children }: DialogProps) {
   const [mounted, setMounted] = React.useState(false);
@@ -24,11 +21,7 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
   React.useEffect(() => {
     if (!open) return;
 
-    if (openDialogsCount === 0) {
-      originalBodyOverflow = document.body.style.overflow || "";
-      document.body.style.overflow = "hidden";
-    }
-    openDialogsCount++;
+    lockBodyScroll();
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -40,11 +33,7 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      openDialogsCount--;
-      if (openDialogsCount <= 0) {
-        openDialogsCount = 0;
-        document.body.style.overflow = originalBodyOverflow;
-      }
+      unlockBodyScroll();
     };
   }, [open, onOpenChange]);
 

@@ -112,7 +112,7 @@ export default function InicioPage() {
         if (!rescheduleAppointment || !newDate || !newSlot) return;
         const statusMeta = getAppointmentStatusMeta(rescheduleAppointment.estado);
         if (statusMeta.code !== "ACTIVE") {
-            toast.error("No es posible reagendar una cita que ya ha expirado o finalizado.");
+            toast.error("No es posible reagendar una cita que ya ha finalizado.");
             setRescheduleAppointment(null);
             return;
         }
@@ -134,7 +134,7 @@ export default function InicioPage() {
         if (!cancelAppointmentObj) return;
         const statusMeta = getAppointmentStatusMeta(cancelAppointmentObj.estado);
         if (statusMeta.code !== "ACTIVE") {
-            toast.error("No es posible cancelar una cita que ya ha expirado o finalizado.");
+            toast.error("No es posible cancelar una cita que ya ha finalizado.");
             setCancelAppointmentObj(null);
             return;
         }

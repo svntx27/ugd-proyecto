@@ -4,6 +4,12 @@ import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth.middleware";
 import { invalidateSystemStatusCache } from "../lib/system-status";
 import { sseManager } from "../lib/sse";
+import {
+  buildAuditSnapshot,
+  generateFullSqlBackup,
+  generateSchemaSql,
+  type BackupActor,
+} from "../lib/database-backup.helper";
 
 const PDF_SIGNER_DEFAULTS: Record<string, string> = {
   pdf_signer_mode: "directory",
@@ -211,36 +217,50 @@ export async function bulkUpdateSettings(req: Request, res: Response): Promise<v
   }
 }
 
+async function verifyDeveloperPassword(
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<BackupActor | null> {
+  const { password } = req.body ?? {};
+
+  if (!password) {
+    res.status(400).json({ error: "Se requiere la contraseña para autorizar esta descarga." });
+    return null;
+  }
+
+  if (!req.user || !req.user.id) {
+    res.status(401).json({ error: "Usuario no autenticado." });
+    return null;
+  }
+
+  const currentAdmin = await prisma.user.findUnique({
+    where: { id: req.user.id },
+    include: { role: { select: { code: true } } },
+  });
+
+  if (!currentAdmin) {
+    res.status(404).json({ error: "Usuario administrador no encontrado." });
+    return null;
+  }
+
+  const isPasswordValid = await bcrypt.compare(String(password), currentAdmin.password);
+  if (!isPasswordValid) {
+    res.status(401).json({ error: "Contraseña incorrecta. Autorización denegada." });
+    return null;
+  }
+
+  return {
+    id: currentAdmin.id,
+    name: currentAdmin.name,
+    email: currentAdmin.email,
+    roleCode: currentAdmin.role?.code || req.user.role?.code || "DESARROLLADOR",
+  };
+}
+
 export async function exportDatabaseBackup(req: AuthenticatedRequest, res: Response): Promise<void> {
   try {
-    const { password } = req.body;
-
-    if (!password) {
-      res.status(400).json({ error: "Se requiere la contraseña para autorizar la descarga del respaldo." });
-      return;
-    }
-
-    if (!req.user || !req.user.id) {
-      res.status(401).json({ error: "Usuario no autenticado." });
-      return;
-    }
-
-    // Buscar al administrador que realiza la solicitud
-    const currentAdmin = await prisma.user.findUnique({
-      where: { id: req.user.id },
-    });
-
-    if (!currentAdmin) {
-      res.status(404).json({ error: "Usuario administrador no encontrado." });
-      return;
-    }
-
-    // Verificar la contraseña proporcionada
-    const isPasswordValid = await bcrypt.compare(password, currentAdmin.password);
-    if (!isPasswordValid) {
-      res.status(401).json({ error: "Contraseña incorrecta. Autorización de respaldo denegada." });
-      return;
-    }
+    const actor = await verifyDeveloperPassword(req, res);
+    if (!actor) return;
 
     // Extraer todos los datos de la base de datos
     const [users, roles, permissions, rolePermissions, representatives, appointments, settings] = await Promise.all([
@@ -258,9 +278,9 @@ export async function exportDatabaseBackup(req: AuthenticatedRequest, res: Respo
       institution: "Universidad Central del Ecuador (UCE)",
       exportedAt: new Date().toISOString(),
       exportedBy: {
-        id: currentAdmin.id,
-        name: currentAdmin.name,
-        email: currentAdmin.email,
+        id: actor.id,
+        name: actor.name,
+        email: actor.email,
       },
       counts: {
         users: users.length,
@@ -282,11 +302,60 @@ export async function exportDatabaseBackup(req: AuthenticatedRequest, res: Respo
     };
 
     const dateStr = new Date().toISOString().split("T")[0];
-    res.setHeader("Content-Type", "application/json");
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="UGD_Database_Backup_${dateStr}.json"`);
     res.send(JSON.stringify(backupData, null, 2));
   } catch (error) {
     console.error("Error al exportar respaldo de la DB:", error);
     res.status(500).json({ error: "Error interno al generar respaldo de la base de datos." });
+  }
+}
+
+export async function exportDatabaseSqlBackup(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const actor = await verifyDeveloperPassword(req, res);
+    if (!actor) return;
+
+    const includePasswordHashes = req.body?.includePasswordHashes !== false;
+    const sqlDump = await generateFullSqlBackup(prisma, actor, { includePasswordHashes });
+
+    const dateStr = new Date().toISOString().split("T")[0];
+    const suffix = includePasswordHashes ? "Full" : "Sanitized";
+    res.setHeader("Content-Type", "application/sql; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="UGD_Database_Backup_${suffix}_${dateStr}.sql"`);
+    res.send(sqlDump);
+  } catch (error) {
+    console.error("Error al exportar respaldo SQL de la DB:", error);
+    res.status(500).json({ error: "Error interno al generar respaldo SQL de la base de datos." });
+  }
+}
+
+export async function exportDatabaseSchemaSql(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const actor = await verifyDeveloperPassword(req, res);
+    if (!actor) return;
+
+    const schemaSql = await generateSchemaSql(prisma, actor);
+
+    const dateStr = new Date().toISOString().split("T")[0];
+    res.setHeader("Content-Type", "application/sql; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="UGD_Database_Schema_${dateStr}.sql"`);
+    res.send(schemaSql);
+  } catch (error) {
+    console.error("Error al exportar schema SQL de la DB:", error);
+    res.status(500).json({ error: "Error interno al generar el schema SQL de las tablas." });
+  }
+}
+
+export async function exportSystemAuditSnapshot(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const actor = await verifyDeveloperPassword(req, res);
+    if (!actor) return;
+
+    const snapshot = await buildAuditSnapshot(prisma, actor);
+    res.json(snapshot);
+  } catch (error) {
+    console.error("Error al generar snapshot de auditoría del sistema:", error);
+    res.status(500).json({ error: "Error interno al recopilar información para el reporte de auditoría." });
   }
 }

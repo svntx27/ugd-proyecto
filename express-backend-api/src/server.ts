@@ -10,8 +10,11 @@ import tecnicoRoutes from "./routes/tecnico.routes";
 import representativesRoutes from "./routes/representatives.routes";
 import appointmentsRoutes from "./routes/appointments.routes";
 import settingsRoutes from "./routes/settings.routes";
+import reportsRoutes from "./routes/reports.routes";
 import { errorHandler } from "./middleware/error.middleware";
 import { globalRateLimiter } from "./middleware/rate-limit.middleware";
+import { prisma } from "./lib/prisma";
+import { registerApiModules } from "./lib/api-registry";
 
 dotenv.config();
 
@@ -106,33 +109,63 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
-// Rutas de Dominio (/representatives y /appointments)
-app.use("/api/representatives", representativesRoutes);
-app.use("/api/personal-ugd", representativesRoutes);
-app.use("/api/appointments", appointmentsRoutes);
-app.use("/api/citas", appointmentsRoutes);
-
-app.use("/representatives", representativesRoutes);
-app.use("/personal-ugd", representativesRoutes);
-app.use("/appointments", appointmentsRoutes);
-app.use("/citas", appointmentsRoutes);
-
-// Alias de compatibilidad (/labs y /reservas)
-app.use("/api/labs", representativesRoutes);
-app.use("/labs", representativesRoutes);
-app.use("/api/reservas", appointmentsRoutes);
-app.use("/reservas", appointmentsRoutes);
-
-// Rutas Complementarias
-app.use("/api/auth", authRoutes);
-app.use("/api/users", usersRoutes);
-app.use("/api/procesos", procesosRoutes);
-app.use("/api/tecnico", tecnicoRoutes);
-app.use("/api/settings", settingsRoutes);
-
-app.use("/auth", authRoutes);
-app.use("/users", usersRoutes);
-app.use("/settings", settingsRoutes);
+// Registro centralizado de módulos API (montaje + auditoría dinámica de endpoints)
+registerApiModules(app, [
+  {
+    name: "Autenticación y Sesión",
+    basePath: "/api/auth",
+    aliases: ["/auth"],
+    router: authRoutes,
+    healthCheck: () => prisma.role.count(),
+  },
+  {
+    name: "Usuarios y Doctorandos",
+    basePath: "/api/users",
+    aliases: ["/users"],
+    router: usersRoutes,
+    healthCheck: () => prisma.user.count(),
+  },
+  {
+    name: "Representantes UGD",
+    basePath: "/api/representatives",
+    aliases: ["/api/personal-ugd", "/representatives", "/personal-ugd", "/api/labs", "/labs"],
+    router: representativesRoutes,
+    healthCheck: () => prisma.representative.count(),
+  },
+  {
+    name: "Citas Presenciales",
+    basePath: "/api/appointments",
+    aliases: ["/api/citas", "/appointments", "/citas", "/api/reservas", "/reservas"],
+    router: appointmentsRoutes,
+    healthCheck: () => prisma.appointment.count(),
+  },
+  {
+    name: "Configuración y Sistema",
+    basePath: "/api/settings",
+    aliases: ["/settings"],
+    router: settingsRoutes,
+    healthCheck: () => prisma.systemSetting.count(),
+  },
+  {
+    name: "Reportes Institucionales",
+    basePath: "/api/reports",
+    aliases: ["/reports"],
+    router: reportsRoutes,
+    healthCheck: () => prisma.expedienteDoctoral.count(),
+  },
+  {
+    name: "Procesos Doctorales",
+    basePath: "/api/procesos",
+    router: procesosRoutes,
+    healthCheck: () => prisma.doctorando.count(),
+  },
+  {
+    name: "Módulo Técnico",
+    basePath: "/api/tecnico",
+    router: tecnicoRoutes,
+    healthCheck: () => prisma.$queryRawUnsafe("SELECT 1"),
+  },
+]);
 
 // Middleware centralizado de manejo de errores (debe ir después de todas las rutas)
 app.use(errorHandler);
