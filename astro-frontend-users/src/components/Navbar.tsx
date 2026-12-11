@@ -1,9 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { useAuthStore } from '../store/useAuthStore';
 import type { User } from '../types';
 import { LogOut, Menu } from 'lucide-react';
 import { SessionTimer } from './SessionTimer';
-import { FullscreenNavMenu } from './navigation/FullscreenNavMenu';
+
+// Carga diferida: evita descargar framer-motion en escritorio o hasta que se abra el menú móvil
+const FullscreenNavMenu = lazy(() =>
+    import('./navigation/FullscreenNavMenu').then((m) => ({ default: m.FullscreenNavMenu }))
+);
 
 export interface NavbarProps {
     initialUser?: User | null;
@@ -16,6 +20,7 @@ export const Navbar: React.FC<NavbarProps> = ({ initialUser = null, currentPath 
     const user = storeUser || initialUser;
     const [greeting, setGreeting] = useState('Bienvenido');
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [menuLoaded, setMenuLoaded] = useState(false);
     const [pathname, setPathname] = useState(
         typeof window !== 'undefined' ? window.location.pathname : currentPath
     );
@@ -28,17 +33,20 @@ export const Navbar: React.FC<NavbarProps> = ({ initialUser = null, currentPath 
         else setGreeting('Buenas noches');
     }, []);
 
-    // Sincronizar ruta en transiciones cliente de Astro
+    // Sincronizar ruta activa al persistir el Navbar entre transiciones de Astro
     useEffect(() => {
         const updatePath = () => {
             setPathname(window.location.pathname);
+            setIsMenuOpen(false);
         };
         updatePath();
 
+        document.addEventListener('astro:after-swap', updatePath);
         document.addEventListener('astro:page-load', updatePath);
         window.addEventListener('popstate', updatePath);
 
         return () => {
+            document.removeEventListener('astro:after-swap', updatePath);
             document.removeEventListener('astro:page-load', updatePath);
             window.removeEventListener('popstate', updatePath);
         };
@@ -92,7 +100,10 @@ export const Navbar: React.FC<NavbarProps> = ({ initialUser = null, currentPath 
                                 <button
                                     ref={triggerButtonRef}
                                     type="button"
-                                    onClick={() => setIsMenuOpen(true)}
+                                    onClick={() => {
+                                        setMenuLoaded(true);
+                                        setIsMenuOpen(true);
+                                    }}
                                     aria-label="Abrir menú de navegación"
                                     aria-expanded={isMenuOpen}
                                     aria-controls="mobile-fullscreen-nav"
@@ -106,16 +117,18 @@ export const Navbar: React.FC<NavbarProps> = ({ initialUser = null, currentPath 
                 </div>
             </nav>
 
-            {/* Menú a pantalla completa (100vw x 100dvh) controlado desde el Navbar */}
-            {user && (
-                <FullscreenNavMenu
-                    isOpen={isMenuOpen}
-                    onClose={() => setIsMenuOpen(false)}
-                    currentPath={pathname}
-                    triggerRef={triggerButtonRef}
-                    user={user}
-                    onLogout={handleLogout}
-                />
+            {/* Menú a pantalla completa (100vw x 100dvh) cargado solo al abrirlo */}
+            {user && menuLoaded && (
+                <Suspense fallback={null}>
+                    <FullscreenNavMenu
+                        isOpen={isMenuOpen}
+                        onClose={() => setIsMenuOpen(false)}
+                        currentPath={pathname}
+                        triggerRef={triggerButtonRef}
+                        user={user}
+                        onLogout={handleLogout}
+                    />
+                </Suspense>
             )}
         </>
     );

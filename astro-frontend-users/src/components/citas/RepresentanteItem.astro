@@ -1,6 +1,7 @@
 ---
 /** Representante de la UGD con el que el doctorando puede agendar una cita. */
-import { MapPin } from 'lucide-react';
+import { ChevronDown, MapPin } from 'lucide-react';
+import { AGENDA_MOTIVOS_POR_ROL, rolDeRepresentante } from '../../lib/motivos-cita';
 import type { Representative } from '../../types';
 
 interface Props {
@@ -12,43 +13,108 @@ const { representante: rep, bloqueoGeneral } = Astro.props;
 const estado = bloqueoGeneral ? 'inhabilitado' : rep.estado || 'disponible';
 const disponible = !bloqueoGeneral && (estado === 'disponible' || estado === 'activo');
 const motivo = bloqueoGeneral ? 'Atención suspendida' : estado === 'mantenimiento' ? 'No disponible' : estado === 'inhabilitado' ? 'Inhabilitado' : null;
+
+const rol = rolDeRepresentante(rep);
+const categoriasOficiales = (AGENDA_MOTIVOS_POR_ROL[rol] ?? []).filter((c) => c.tipo === 'oficial');
+const hayDetalle = categoriasOficiales.some(
+  (c) => c.subcategorias.some((s) => s.opciones.length > 0 || s.nombre.toLowerCase() !== c.nombre.toLowerCase())
+);
 ---
 <article
   class:list={[
-    'flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border bg-surface p-5 transition-colors',
+    'rounded-xl border bg-surface p-5 transition-colors',
     disponible ? 'border-border hover:border-primary' : 'border-border-subtle opacity-75',
   ]}
 >
-  <div>
-    <h3 class="font-serif text-xl text-text-main">{rep.nombre}</h3>
-    {rep.title && <p class="mt-0.5 text-sm text-text-body">{rep.title}</p>}
-    {
-      rep.ubicacion && (
-        <p class="mt-1 flex items-center gap-1 text-xs text-muted">
-          <MapPin className="h-3.5 w-3.5" /> {rep.ubicacion}
-        </p>
-      )
-    }
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h3 class="font-serif text-xl text-text-main">{rep.nombre}</h3>
+      {rep.title && <p class="mt-0.5 text-sm text-text-body">{rep.title}</p>}
+      {
+        rep.ubicacion && (
+          <p class="mt-1 flex items-center gap-1 text-xs text-muted">
+            <MapPin className="h-3.5 w-3.5" /> {rep.ubicacion}
+          </p>
+        )
+      }
+    </div>
+    <div class="flex items-center gap-5 shrink-0">
+      <span class="inline-flex items-center gap-1.5 text-xs text-text-body">
+        <span aria-hidden="true" class:list={['h-1.5 w-1.5 rounded-full', disponible ? 'bg-status-success' : 'bg-status-danger']}></span>
+        {disponible ? 'Agenda abierta' : motivo || 'No disponible'}
+      </span>
+      {
+        disponible ? (
+          <a
+            href={`/agendar/${rep.id}`}
+            data-astro-prefetch="tap"
+            class="rounded-full bg-primary px-6 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2"
+          >
+            Agendar cita
+          </a>
+        ) : (
+          <span class="rounded-full bg-surface-muted px-6 py-2 text-sm text-muted" aria-disabled="true">
+            Agendar cita
+          </span>
+        )
+      }
+    </div>
   </div>
-  <div class="flex items-center gap-5">
-    <span class="inline-flex items-center gap-1.5 text-xs text-text-body">
-      <span aria-hidden="true" class:list={['h-1.5 w-1.5 rounded-full', disponible ? 'bg-status-success' : 'bg-status-danger']}></span>
-      {disponible ? 'Agenda abierta' : motivo || 'No disponible'}
-    </span>
-    {
-      disponible ? (
-        <a
-          href={`/agendar/${rep.id}`}
-          data-astro-prefetch="viewport"
-          class="rounded-full bg-primary px-6 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2"
-        >
-          Agendar cita
-        </a>
-      ) : (
-        <span class="rounded-full bg-surface-muted px-6 py-2 text-sm text-muted" aria-disabled="true">
-          Agendar cita
-        </span>
-      )
-    }
-  </div>
+
+  {
+    categoriasOficiales.length > 0 && (
+      <div class="mt-4 border-t border-border-subtle pt-4">
+        <p class="text-[11px] font-medium uppercase tracking-wider text-muted">Trámites que atiende</p>
+        <ul class="mt-2 flex flex-wrap gap-1.5" aria-label={`Trámites atendidos por ${rep.nombre}`}>
+          {categoriasOficiales.map((cat) => (
+            <li class="rounded-md border border-border-subtle bg-surface-subtle px-2.5 py-1 text-xs text-text-body">
+              {cat.nombre}
+            </li>
+          ))}
+        </ul>
+
+        {hayDetalle && (
+          <details class="group mt-3">
+            <summary class="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-primary-hover focus:outline-none [&::-webkit-details-marker]:hidden">
+              <span>Ver detalle de trámites</span>
+              <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+            </summary>
+
+            <div class="mt-3 space-y-3 rounded-lg border border-border-subtle bg-surface-subtle/60 p-3.5 text-xs text-text-body">
+              {categoriasOficiales.map((cat) => {
+                const subcategoriasDistintas = cat.subcategorias.filter(
+                  (s) => s.opciones.length > 0 || s.nombre.toLowerCase() !== cat.nombre.toLowerCase()
+                );
+                return (
+                  <div>
+                    <p class="font-medium text-text-main">{cat.nombre}</p>
+                    {subcategoriasDistintas.length > 0 && (
+                      <ul class="mt-1 space-y-1 pl-3">
+                        {subcategoriasDistintas.map((sub) => (
+                          <li>
+                            {sub.opciones.length > 0 ? (
+                              <div>
+                                <span class="font-medium text-text-body">{sub.nombre}:</span>
+                                <ul class="mt-0.5 list-disc space-y-0.5 pl-4 text-muted">
+                                  {sub.opciones.map((op) => (
+                                    <li>{op}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ) : (
+                              <span class="text-muted">• {sub.nombre}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </details>
+        )}
+      </div>
+    )
+  }
 </article>

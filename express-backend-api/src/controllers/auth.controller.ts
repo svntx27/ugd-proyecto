@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { prisma } from "../lib/prisma";
-import type { AuthenticatedRequest } from "../middleware/auth.middleware";
+import { invalidateAuthUserCache, type AuthenticatedRequest } from "../middleware/auth.middleware";
 import { createSseTicket } from "../lib/sse-tickets";
 import { getSystemStatus } from "../lib/system-status";
 import { validarPassword } from "../lib/password-policy";
@@ -533,6 +533,8 @@ export async function activateDoctorandoAccount(req: Request, res: Response): Pr
       return { activatedUser: userRecord, updatedDoctorando: docRecord };
     });
 
+    invalidateAuthUserCache(activatedUser.id);
+
     // 6. Generar token JWT para sesión inmediata
     const permissions = estudianteRole.rolePermissions.map((rp) => rp.permission.code);
     const token = jwt.sign(
@@ -593,6 +595,7 @@ export async function getProfile(req: AuthenticatedRequest, res: Response): Prom
     }
 
     const doctorando = await prisma.doctorando.findUnique({
+      relationLoadStrategy: "join",
       where: { userId: req.user.id },
       include: {
         facultad: true,

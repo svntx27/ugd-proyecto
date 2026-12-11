@@ -27,6 +27,48 @@ if (process.env.NODE_ENV === "production" && !process.env.JWT_SECRET) {
   throw new Error("FATAL: JWT_SECRET obligatorio en producción");
 }
 
+interface AuthUserCacheEntry {
+  expiresAt: number;
+  user: AuthenticatedUserPayload;
+}
+
+const AUTH_USER_CACHE_TTL_MS = 30_000; // 30 segundos en memoria por usuario
+const MAX_AUTH_USER_CACHE_ENTRIES = 1000;
+const authUserCache = new Map<string, AuthUserCacheEntry>();
+
+/**
+ * Invalida el caché de autenticación en memoria para un usuario específico (al editarlo,
+ * inhabilitarlo o cambiar su rol) o para todos si se omite `userId` (al modificar permisos de rol).
+ */
+export function invalidateAuthUserCache(userId?: string): void {
+  if (userId) {
+    authUserCache.delete(userId);
+    return;
+  }
+  authUserCache.clear();
+}
+
+function getCachedAuthUser(userId: string): AuthenticatedUserPayload | null {
+  const entry = authUserCache.get(userId);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    authUserCache.delete(userId);
+    return null;
+  }
+  return entry.user;
+}
+
+function setCachedAuthUser(user: AuthenticatedUserPayload): void {
+  const now = Date.now();
+  if (authUserCache.size >= MAX_AUTH_USER_CACHE_ENTRIES) {
+    for (const [key, entry] of authUserCache) {
+      if (entry.expiresAt <= now) authUserCache.delete(key);
+    }
+    if (authUserCache.size >= MAX_AUTH_USER_CACHE_ENTRIES) authUserCache.clear();
+  }
+  authUserCache.set(user.id, { expiresAt: now + AUTH_USER_CACHE_TTL_MS, user });
+}
+
 /**
  * Middleware para autenticar la petición con JWT
  */
@@ -67,40 +109,49 @@ export async function authenticateToken(
   }
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: targetUserId },
-      include: {
-        role: {
-          include: {
-            rolePermissions: {
-              include: {
-                permission: true,
+    let authUser = getCachedAuthUser(targetUserId);
+
+    if (!authUser) {
+      const user = await prisma.user.findUnique({
+        relationLoadStrategy: "join",
+        where: { id: targetUserId },
+        include: {
+          role: {
+            include: {
+              rolePermissions: {
+                include: {
+                  permission: true,
+                },
               },
             },
           },
         },
-      },
-    });
+      });
 
-    if (!user || !user.isActive) {
-      res.status(401).json({ error: "Usuario inactivo o no encontrado" });
-      return;
+      if (!user || !user.isActive) {
+        authUserCache.delete(targetUserId);
+        res.status(401).json({ error: "Usuario inactivo o no encontrado" });
+        return;
+      }
+
+      const permissions = user.role.rolePermissions.map((rp) => rp.permission.code);
+
+      authUser = {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        userType: user.userType,
+        role: {
+          id: user.role.id,
+          code: user.role.code,
+          name: user.role.name,
+        },
+        permissions,
+      };
+      setCachedAuthUser(authUser);
     }
 
-    const permissions = user.role.rolePermissions.map((rp) => rp.permission.code);
-
-    req.user = {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      userType: user.userType,
-      role: {
-        id: user.role.id,
-        code: user.role.code,
-        name: user.role.name,
-      },
-      permissions,
-    };
+    req.user = authUser;
 
     // Bloqueo total por Mantenimiento Crítico: Expulsa a cualquier rol distinto a DESARROLLADOR
     if (req.user.role.code !== "DESARROLLADOR") {

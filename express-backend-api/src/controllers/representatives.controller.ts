@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
 import { sseManager } from "../lib/sse";
+import { invalidateAuthUserCache } from "../middleware/auth.middleware";
 
 export const VALID_TIME_SLOTS = [
   "08:00", "08:30", "09:00", "09:30",
@@ -497,6 +498,10 @@ export async function updateRepresentative(req: Request, res: Response): Promise
       },
     });
 
+    if (updated.user) {
+      invalidateAuthUserCache(updated.user.id);
+    }
+
     if (updated.user && !updated.user.isActive) {
       sseManager.sendToUser(
         updated.user.id,
@@ -574,6 +579,7 @@ export async function deleteRepresentative(req: Request, res: Response): Promise
     });
 
     if (rep.userId) {
+      invalidateAuthUserCache(rep.userId);
       sseManager.sendToUser(
         rep.userId,
         "user:disabled",

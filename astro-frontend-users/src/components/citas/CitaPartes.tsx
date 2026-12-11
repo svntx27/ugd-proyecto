@@ -1,7 +1,7 @@
-/** Piezas pequeñas de cada cita en "Mis citas": estado, indicador de acuerdos y acciones. */
+/** Piezas pequeñas de cada cita en "Mis citas": estado, indicadores (acuerdos, grupal) y acciones. */
 import React from 'react';
-import { ChevronRight, Trash2 } from 'lucide-react';
-import { estadoCita, formatearFechaCita, type CitaConRepresentante } from '../../lib/citas';
+import { ChevronRight, Trash2, Users } from 'lucide-react';
+import { esAcompanante, esCitaGrupal, estadoCita, formatearFechaCita, type CitaConRepresentante } from '../../lib/citas';
 
 export const EstadoCitaTexto: React.FC<{ estado?: string }> = ({ estado }) => {
     const { label, punto } = estadoCita(estado);
@@ -18,6 +18,20 @@ export const IndicadorAcuerdos: React.FC = () => (
         Con acuerdos
     </span>
 );
+
+export const IndicadorGrupal: React.FC<{ cita: CitaConRepresentante }> = ({ cita }) => {
+    if (!esCitaGrupal(cita)) return null;
+    const acompanante = esAcompanante(cita);
+    const totalAcompanantes = cita.participants?.length || 0;
+    const texto = acompanante ? 'Reunión grupal (Acompañante)' : `Grupal (+${totalAcompanantes})`;
+
+    return (
+        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-gold/40 bg-gold-light/60 px-2 py-0.5 text-[11px] font-medium text-primary">
+            <Users className="h-3 w-3 shrink-0" aria-hidden />
+            {texto}
+        </span>
+    );
+};
 
 export const EnlaceDetalle: React.FC<{ cita: CitaConRepresentante; className?: string }> = ({ cita, className = '' }) => (
     <a

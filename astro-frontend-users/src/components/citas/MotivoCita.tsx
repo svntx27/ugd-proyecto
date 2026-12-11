@@ -1,6 +1,17 @@
-/** Motivos de cita según el rol del representante; "Otro motivo" permite escribirlo. */
-import React, { useState } from 'react';
-import { MOTIVOS_POR_ROL, OTRO_MOTIVO, rolDeRepresentante } from '../../lib/motivos-cita';
+/**
+ * Selector de motivo de cita según el rol del representante UGD:
+ * - Roles con agenda oficial estructurada (ANALISTA_TECNICO, ANALISTA_PROCESOS):
+ *   desplegables en cascada (Categoría → Subcategoría → Opción).
+ * - Roles de respaldo (DIRECTOR, GENERAL): desplegable plano + "Otro motivo".
+ */
+import React, { useEffect, useState } from 'react';
+import {
+    AGENDA_MOTIVOS_POR_ROL,
+    MOTIVOS_POR_ROL,
+    OTRO_MOTIVO,
+    formatearMotivoCita,
+    rolDeRepresentante,
+} from '../../lib/motivos-cita';
 import type { Representative } from '../../types';
 import { Seleccion } from '../ui/Seleccion';
 
@@ -10,38 +21,136 @@ interface MotivoCitaProps {
 }
 
 export const MotivoCita: React.FC<MotivoCitaProps> = ({ representante, onChange }) => {
-    const opciones = [
-        ...MOTIVOS_POR_ROL[rolDeRepresentante(representante)].map((m) => ({ valor: m, etiqueta: m })),
-        { valor: OTRO_MOTIVO, etiqueta: 'Otro motivo', detalle: 'Escríbelo con tus palabras' },
-    ];
-    const [seleccion, setSeleccion] = useState('');
-    const [otro, setOtro] = useState('');
+    const rol = rolDeRepresentante(representante);
+    const categorias = AGENDA_MOTIVOS_POR_ROL[rol];
 
-    const elegir = (valor: string) => {
-        setSeleccion(valor);
-        onChange(valor === OTRO_MOTIVO ? otro.trim() : valor);
+    // Estado para agenda en cascada
+    const [categoriaId, setCategoriaId] = useState('');
+    const [subcategoriaId, setSubcategoriaId] = useState('');
+    const [opcionFinal, setOpcionFinal] = useState('');
+
+    // Estado para agenda plana (DIRECTOR / GENERAL)
+    const [seleccionPlana, setSeleccionPlana] = useState('');
+
+    // Si cambia el representante en la misma vista, reiniciar selección
+    useEffect(() => {
+        setCategoriaId('');
+        setSubcategoriaId('');
+        setOpcionFinal('');
+        setSeleccionPlana('');
+        onChange('');
+    }, [representante.id, rol]);
+
+    // --- Modo jerárquico en cascada (ANALISTA_TECNICO / ANALISTA_PROCESOS) ---
+    if (categorias) {
+        const categoriaActiva = categorias.find((c) => c.id === categoriaId);
+        const subcategoriaActiva = categoriaActiva?.subcategorias.find((s) => s.id === subcategoriaId);
+
+        const elegirCategoria = (id: string) => {
+            setCategoriaId(id);
+            setOpcionFinal('');
+
+            const cat = categorias.find((c) => c.id === id);
+            if (!cat) {
+                setSubcategoriaId('');
+                onChange('');
+                return;
+            }
+
+            // Si la categoría solo tiene una subcategoría, seleccionarla automáticamente
+            if (cat.subcategorias.length === 1) {
+                const unica = cat.subcategorias[0];
+                setSubcategoriaId(unica.id);
+                onChange(formatearMotivoCita(cat, unica));
+                return;
+            }
+
+            setSubcategoriaId('');
+            onChange('');
+        };
+
+        const elegirSubcategoria = (id: string) => {
+            setSubcategoriaId(id);
+            setOpcionFinal('');
+
+            const sub = categoriaActiva?.subcategorias.find((s) => s.id === id);
+            onChange(formatearMotivoCita(categoriaActiva, sub));
+        };
+
+        const elegirOpcion = (valor: string) => {
+            setOpcionFinal(valor);
+            onChange(formatearMotivoCita(categoriaActiva, subcategoriaActiva, valor));
+        };
+
+        const mostrarSubcategorias = Boolean(categoriaActiva && categoriaActiva.subcategorias.length > 1);
+        const mostrarOpciones = Boolean(subcategoriaActiva && subcategoriaActiva.opciones.length > 0);
+
+        return (
+            <div className="space-y-3">
+                <Seleccion
+                    id="motivo"
+                    opciones={categorias.map((c) => ({ valor: c.id, etiqueta: c.nombre }))}
+                    valor={categoriaId}
+                    onChange={elegirCategoria}
+                    placeholder="Selecciona el motivo de tu cita"
+                />
+
+                {mostrarSubcategorias && categoriaActiva && (
+                    <div>
+                        <label htmlFor="motivo-subcategoria" className="mb-1.5 block text-xs font-medium text-muted">
+                            Tipo de trámite
+                        </label>
+                        <Seleccion
+                            id="motivo-subcategoria"
+                            opciones={categoriaActiva.subcategorias.map((s) => ({
+                                valor: s.id,
+                                etiqueta: s.nombre,
+                            }))}
+                            valor={subcategoriaId}
+                            onChange={elegirSubcategoria}
+                            placeholder="Selecciona el tipo de trámite"
+                        />
+                    </div>
+                )}
+
+                {mostrarOpciones && subcategoriaActiva && (
+                    <div>
+                        <label htmlFor="motivo-opcion" className="mb-1.5 block text-xs font-medium text-muted">
+                            Detalle específico
+                        </label>
+                        <Seleccion
+                            id="motivo-opcion"
+                            opciones={subcategoriaActiva.opciones.map((op) => ({ valor: op, etiqueta: op }))}
+                            valor={opcionFinal}
+                            onChange={elegirOpcion}
+                            placeholder="Selecciona una opción específica"
+                        />
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    // --- Modo plano de respaldo (DIRECTOR / GENERAL) ---
+    const opcionesPlanas = [
+        ...MOTIVOS_POR_ROL[rol].map((m) => ({ valor: m, etiqueta: m })),
+        { valor: OTRO_MOTIVO, etiqueta: OTRO_MOTIVO },
+    ];
+
+    const elegirPlano = (valor: string) => {
+        setSeleccionPlana(valor);
+        onChange(valor);
     };
 
     return (
         <div className="space-y-3">
-            <Seleccion id="motivo" opciones={opciones} valor={seleccion} onChange={elegir} placeholder="Selecciona el motivo de tu cita" />
-
-            {seleccion === OTRO_MOTIVO && (
-                <input
-                    id="motivo-otro"
-                    type="text"
-                    value={otro}
-                    onChange={(e) => {
-                        setOtro(e.target.value);
-                        onChange(e.target.value.trim());
-                    }}
-                    maxLength={200}
-                    placeholder="Describe brevemente el motivo"
-                    aria-label="Describe el motivo de la cita"
-                    className="w-full rounded-lg border border-border bg-surface-subtle px-4 py-3.5 text-sm text-text-main placeholder-muted transition-all focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/25"
-                    autoFocus
-                />
-            )}
+            <Seleccion
+                id="motivo"
+                opciones={opcionesPlanas}
+                valor={seleccionPlana}
+                onChange={elegirPlano}
+                placeholder="Selecciona el motivo de tu cita"
+            />
         </div>
     );
 };

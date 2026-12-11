@@ -1,6 +1,6 @@
 import type { Response } from "express";
 import { prisma } from "../lib/prisma";
-import type { AuthenticatedRequest } from "../middleware/auth.middleware";
+import { invalidateAuthUserCache, type AuthenticatedRequest } from "../middleware/auth.middleware";
 import { resolveFacultadAndCarrera, syncExpediente } from "../services/academic.service";
 import { sseManager } from "../lib/sse";
 import { computeAppointmentStatus } from "../lib/appointment-status";
@@ -929,6 +929,7 @@ export async function updateUser(req: AuthenticatedRequest, res: Response): Prom
             isActive: activeState !== undefined ? Boolean(activeState) : undefined,
           },
         });
+        invalidateAuthUserCache(updatedUser.id);
 
         if (!updatedUser.isActive) {
           sseManager.sendToUser(
@@ -962,6 +963,7 @@ export async function updateUser(req: AuthenticatedRequest, res: Response): Prom
           isActive: activeState !== undefined ? Boolean(activeState) : undefined,
         },
       });
+      invalidateAuthUserCache(updatedUser.id);
 
       if (!updatedUser.isActive) {
         sseManager.sendToUser(

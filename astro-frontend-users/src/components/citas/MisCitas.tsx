@@ -6,8 +6,17 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Calendar } from 'lucide-react';
 import api from '../../lib/api';
 import { toast } from '../../lib/toast';
-import { cargoRepresentante, formatearFechaCita, normalizarCitas, tieneAcuerdos, type CitaConRepresentante } from '../../lib/citas';
-import { BotonCancelar, EnlaceDetalle, EstadoCitaTexto, IndicadorAcuerdos } from './CitaPartes';
+import {
+    cargoRepresentante,
+    esAcompanante,
+    esCitaGrupal,
+    formatearFechaCita,
+    normalizarCitas,
+    puedeCancelarCita,
+    tieneAcuerdos,
+    type CitaConRepresentante,
+} from '../../lib/citas';
+import { BotonCancelar, EnlaceDetalle, EstadoCitaTexto, IndicadorAcuerdos, IndicadorGrupal } from './CitaPartes';
 import { useEventoTiempoReal } from '../../hooks/useEventoTiempoReal';
 import { EVENTOS_CITA } from '../../lib/tiempo-real';
 import { Modal } from '../ui/Modal';
@@ -89,12 +98,18 @@ export const MisCitas: React.FC<MisCitasProps> = ({ initialCitas, duracionTurno 
                             <span className="text-muted"> · {duracionTurno} min</span>
                         </p>
                         <p className="mt-1 break-words text-sm text-text-body">{cita.materia}</p>
+                        {esAcompanante(cita) && cita.usuario_nombre && (
+                            <p className="mt-1 text-xs text-muted">
+                                Solicitada por: <span className="font-medium text-text-body">{cita.usuario_nombre}</span>
+                            </p>
+                        )}
                         <div className="mt-3 flex items-center justify-between gap-3 border-t border-border-subtle pt-3">
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <EnlaceDetalle cita={cita} />
+                                {esCitaGrupal(cita) && <IndicadorGrupal cita={cita} />}
                                 {tieneAcuerdos(cita) && <IndicadorAcuerdos />}
                             </div>
-                            {cita.estado === 'active' && <BotonCancelar cita={cita} onCancelar={setCitaACancelar} />}
+                            {puedeCancelarCita(cita) && <BotonCancelar cita={cita} onCancelar={setCitaACancelar} />}
                         </div>
                     </li>
                 ))}
@@ -128,9 +143,15 @@ export const MisCitas: React.FC<MisCitasProps> = ({ initialCitas, duracionTurno 
                                 <td className="px-4 py-4 font-medium text-text-main">{cita.hora_inicio}</td>
                                 <td className="px-4 py-4 text-text-body">
                                     {cita.materia}
-                                    {tieneAcuerdos(cita) && (
-                                        <div className="mt-1.5">
-                                            <IndicadorAcuerdos />
+                                    {esAcompanante(cita) && cita.usuario_nombre && (
+                                        <p className="mt-1 text-xs text-muted">
+                                            Solicitada por: <span className="font-medium text-text-body">{cita.usuario_nombre}</span>
+                                        </p>
+                                    )}
+                                    {(esCitaGrupal(cita) || tieneAcuerdos(cita)) && (
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                            {esCitaGrupal(cita) && <IndicadorGrupal cita={cita} />}
+                                            {tieneAcuerdos(cita) && <IndicadorAcuerdos />}
                                         </div>
                                     )}
                                 </td>
@@ -141,7 +162,7 @@ export const MisCitas: React.FC<MisCitasProps> = ({ initialCitas, duracionTurno 
                                 <td className="px-6 py-4">
                                     <div className="flex items-center justify-end gap-2">
                                         <EnlaceDetalle cita={cita} />
-                                        {cita.estado === 'active' && <BotonCancelar cita={cita} onCancelar={setCitaACancelar} />}
+                                        {puedeCancelarCita(cita) && <BotonCancelar cita={cita} onCancelar={setCitaACancelar} />}
                                     </div>
                                 </td>
                             </tr>

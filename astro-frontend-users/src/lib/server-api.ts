@@ -17,8 +17,10 @@ export { normalizarCitas, type CitaConRepresentante };
 const API_BASE = import.meta.env.PUBLIC_API_URL || import.meta.env.VITE_API_URL || 'http://127.0.0.1:3000';
 
 const PERFIL_TTL_MS = 2 * 60 * 1000;
-// Estado operativo (ajustes y asesores): casi sin caché, para que un cambio del panel se vea al instante
-const ESTADO_OPERATIVO_TTL_MS = 2 * 1000;
+// Ajustes globales: 30 s en memoria; los cambios en vivo (lockdown/banner) llegan por SSE (RealtimeSessionGuard)
+const SETTINGS_TTL_MS = 30 * 1000;
+// Estado operativo de agendas y citas: breve caché para evitar ráfagas al navegar
+const ESTADO_OPERATIVO_TTL_MS = 5 * 1000;
 
 export type SettingsMap = Record<string, any>;
 
@@ -69,7 +71,7 @@ export function fetchPerfil(token: string): Promise<DoctorandoProfile | null> {
 export function fetchSettings(token: string): Promise<SettingsMap> {
     return conMemoria(
         `ajustes:${token}`,
-        ESTADO_OPERATIVO_TTL_MS,
+        SETTINGS_TTL_MS,
         async () => {
             const lista = await getJson<any[]>(token, '/api/settings', []);
             const mapa: SettingsMap = {};
@@ -89,7 +91,7 @@ export function fetchSettings(token: string): Promise<SettingsMap> {
 export function fetchAjustesBannerPublicos(): Promise<AjustesBanner> {
     return conMemoria(
         'banner-publico',
-        ESTADO_OPERATIVO_TTL_MS,
+        SETTINGS_TTL_MS,
         async () => {
             try {
                 const res = await fetch(`${API_BASE}/api/settings`, { signal: AbortSignal.timeout(5000) });
@@ -119,7 +121,7 @@ export function fetchRepresentantes(token: string): Promise<Representative[]> {
     );
 }
 
-/** Citas del doctorando. También sirven al middleware para comprobar que el token sigue valiendo. */
+/** Citas del doctorando. */
 export function fetchCitas(token: string): Promise<CitaConRepresentante[]> {
     return conMemoria(`citas:${token}`, ESTADO_OPERATIVO_TTL_MS, async () => {
         const data = await getJson<any[]>(token, '/api/appointments/mis-citas', []);

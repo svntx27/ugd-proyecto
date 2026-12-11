@@ -45,11 +45,19 @@ try {
     <ClientRouter />
   </head>
   <body class="min-h-screen bg-surface flex flex-col font-sans text-text-main selection:bg-primary selection:text-primary-foreground">
+    {/* Barra fina de progreso para respuesta visual inmediata al navegar */}
+    <div
+      id="nav-progress-bar"
+      aria-hidden="true"
+      transition:persist="nav-progress-bar"
+      class="pointer-events-none fixed top-0 left-0 z-[100] h-[2.5px] w-full origin-left scale-x-0 bg-gold opacity-0 transition-[transform,opacity] duration-200 ease-out"
+    ></div>
+
     <ToastProvider client:idle />
     {/* Canal en tiempo real: lockdown, cuenta inhabilitada y cambios del panel administrativo */}
     {initialUser && <RealtimeSessionGuard client:load transition:persist="canal-tiempo-real" />}
     
-    {showNavbar && <Navbar initialUser={initialUser} currentPath={Astro.url.pathname} client:load />}
+    {showNavbar && <Navbar initialUser={initialUser} currentPath={Astro.url.pathname} client:load transition:persist="navbar" />}
     
     <main class={showNavbar ? "flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8" : "flex-grow flex flex-col"}>
       <slot />
@@ -86,5 +94,42 @@ try {
         </div>
       </footer>
     )}
+
+    <script is:inline>
+      if (!window.__ugdNavProgressBound) {
+        window.__ugdNavProgressBound = true;
+        let hideTimer = null;
+
+        const getBar = () => document.getElementById('nav-progress-bar');
+
+        document.addEventListener('astro:before-preparation', () => {
+          const bar = getBar();
+          if (!bar) return;
+          if (hideTimer) clearTimeout(hideTimer);
+          bar.style.transition = 'none';
+          bar.style.opacity = '1';
+          bar.style.transform = 'scaleX(0.18)';
+          requestAnimationFrame(() => {
+            bar.style.transition = 'transform 600ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease';
+            bar.style.transform = 'scaleX(0.82)';
+          });
+        });
+
+        const finish = () => {
+          const bar = getBar();
+          if (!bar || bar.style.opacity === '0') return;
+          bar.style.transition = 'transform 160ms ease-out, opacity 220ms ease 120ms';
+          bar.style.transform = 'scaleX(1)';
+          bar.style.opacity = '0';
+          hideTimer = setTimeout(() => {
+            bar.style.transition = 'none';
+            bar.style.transform = 'scaleX(0)';
+          }, 360);
+        };
+
+        document.addEventListener('astro:after-swap', finish);
+        document.addEventListener('astro:page-load', finish);
+      }
+    </script>
   </body>
 </html>

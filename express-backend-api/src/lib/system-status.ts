@@ -2,11 +2,11 @@ import { prisma } from "./prisma";
 
 let cachedStatus: string | null = null;
 let lastCheckTime = 0;
-const CACHE_TTL_MS = 2000; // 2 segundos de caché en memoria para no saturar la base de datos
+const CACHE_TTL_MS = 15_000; // 15 segundos de caché en memoria (se invalida al instante desde settings.controller)
 
 /**
  * Consulta el estado operativo actual de la plataforma ("online", "offline", "lockdown").
- * Cuenta con un caché en memoria de 2 segundos de alta velocidad.
+ * Cuenta con un caché en memoria de 15 segundos con invalidación inmediata al actualizar Ajustes.
  */
 export async function getSystemStatus(): Promise<string> {
   const now = Date.now();

@@ -44,35 +44,44 @@ export const BookingPage: React.FC<BookingPageProps> = ({
     const [settings, setSettings] = useState<any>(initialSettings);
 
     useEffect(() => {
+        const tieneRepInicial = Boolean(initialRepresentative && String(initialRepresentative.id) === String(labId));
+        const tieneSettingsInicial = Boolean(initialSettings && Object.keys(initialSettings).length > 0);
+        if (!token || (tieneRepInicial && tieneSettingsInicial)) return;
+
         const fetchContext = async () => {
             try {
                 const [repsRes, settingsRes] = await Promise.all([
-                    api.get('/representatives')
-                        .catch(() => api.get('/labs'))
-                        .catch(() => ({ data: [] })),
-                    SettingsService.getSettings()
-                        .catch(() => [])
+                    tieneRepInicial
+                        ? Promise.resolve(null)
+                        : api.get('/representatives')
+                            .catch(() => api.get('/labs'))
+                            .catch(() => ({ data: [] })),
+                    tieneSettingsInicial
+                        ? Promise.resolve(null)
+                        : SettingsService.getSettings().catch(() => [])
                 ]);
 
-                const repsList = Array.isArray(repsRes?.data) ? repsRes.data : [];
-                const found = repsList.find((r: Representative) => r.id === Number(labId));
-                setRepresentative(found || null);
-
-                const settingsMap: any = {};
-                if (Array.isArray(settingsRes)) {
-                    settingsRes.forEach((s: any) => {
-                        if (s?.key) settingsMap[s.key] = s.value;
-                    });
+                if (repsRes) {
+                    const repsList = Array.isArray(repsRes?.data) ? repsRes.data : [];
+                    const found = repsList.find((r: Representative) => r.id === Number(labId));
+                    setRepresentative(found || null);
                 }
-                setSettings(settingsMap);
+
+                if (settingsRes) {
+                    const settingsMap: any = {};
+                    if (Array.isArray(settingsRes)) {
+                        settingsRes.forEach((s: any) => {
+                            if (s?.key) settingsMap[s.key] = s.value;
+                        });
+                    }
+                    setSettings(settingsMap);
+                }
             } catch (err) {
                 console.error(err);
             }
         };
-        if (token) {
-            fetchContext();
-        }
-    }, [labId, token]);
+        fetchContext();
+    }, [labId, token, initialRepresentative, initialSettings]);
 
     // Tiempo real: ajustes del sistema (p. ej. agendamiento suspendido) y cambios del asesor elegido
     useEventoTiempoReal('system:settings-updated', (nuevos) => setSettings(nuevos));

@@ -14,8 +14,8 @@ export default defineConfig({
     host: true,
   },
   output: 'server',
-  // Precarga la sección al pasar el mouse por un enlace: el cambio de página se siente inmediato
-  prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
+  // Evita disparar SSR innecesario al pasar el mouse; solo precarga al iniciar el toque/clic en enlaces marcados
+  prefetch: { prefetchAll: false, defaultStrategy: 'tap' },
   adapter: isVercel
     ? vercel()
     : node({
