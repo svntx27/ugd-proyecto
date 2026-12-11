@@ -12,6 +12,7 @@ import {
     X,
     UserCheck,
     RotateCcw,
+    Users,
 } from "lucide-react";
 import { UserDetail, UserAppointment } from "@/services/user.service";
 import { getRoleMeta } from "@/lib/role-badge.helper";
@@ -215,7 +216,25 @@ export function TabUserAppointments({
                                                     <Calendar className="w-3.5 h-3.5 text-primary" />
                                                     {a.date} ({a.startTime})
                                                 </span>
-                                                <div className="flex items-center gap-1.5">
+                                                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                                    {a.participationRole === "ACOMPANANTE" ? (
+                                                        <span
+                                                            title={a.titularName ? `Solicitante titular: ${a.titularName}` : "Participación en reunión grupal"}
+                                                            className="inline-flex items-center gap-1 text-[10px] font-semibold bg-info-bg text-info border border-info-border px-2 py-0.5 rounded-md"
+                                                        >
+                                                            <Users className="w-3 h-3" />
+                                                            <span>Reunión grupal</span>
+                                                        </span>
+                                                    ) : a.participants && a.participants.length > 0 ? (
+                                                        <span
+                                                            title={`Acompañantes: ${a.participants.map((p) => p.nombre).join(", ")}`}
+                                                            className="inline-flex items-center gap-1 text-[10px] font-semibold bg-info-bg text-info border border-info-border px-2 py-0.5 rounded-md"
+                                                        >
+                                                            <Users className="w-3 h-3" />
+                                                            <span>Grupal (+{a.participants.length})</span>
+                                                        </span>
+                                                    ) : null}
+
                                                     {/* Indicador sutil de Acuerdos sin abuso de píldoras */}
                                                     {a.notes && (
                                                         <span
@@ -240,6 +259,11 @@ export function TabUserAppointments({
                                             <div className="space-y-0.5">
                                                 <p className="text-foreground-muted truncate">Motivo: {a.subject}</p>
                                                 <p className="text-[11px] text-muted-foreground">Asesor: {a.representative}</p>
+                                                {a.participationRole === "ACOMPANANTE" && a.titularName && (
+                                                    <p className="text-[11px] text-info">
+                                                        Titular del turno: {a.titularName}
+                                                    </p>
+                                                )}
                                             </div>
 
                                             {onSelectAppointment && (

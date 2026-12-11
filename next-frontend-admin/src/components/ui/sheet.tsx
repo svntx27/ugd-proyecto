@@ -13,21 +13,31 @@ interface SheetProps {
   onOpenChange?: (open: boolean) => void;
   /** Bloquea el cierre por Escape, clic en overlay o botón X (útil durante envíos/peticiones). */
   preventClose?: boolean;
+  /** Permite desactivar el cierre al hacer clic fuera del panel lateral (default: true). */
+  closeOnOverlayClick?: boolean;
 }
 
 interface SheetContextValue {
   isOpen: boolean;
   setIsOpen: (v: boolean) => void;
   preventClose: boolean;
+  closeOnOverlayClick: boolean;
 }
 
 const SheetContext = React.createContext<SheetContextValue>({
   isOpen: false,
   setIsOpen: () => {},
   preventClose: false,
+  closeOnOverlayClick: true,
 });
 
-function Sheet({ children, open: controlledOpen, onOpenChange, preventClose = false }: SheetProps) {
+function Sheet({
+  children,
+  open: controlledOpen,
+  onOpenChange,
+  preventClose = false,
+  closeOnOverlayClick = true,
+}: SheetProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
   const isControlled = controlledOpen !== undefined;
   const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
@@ -60,7 +70,9 @@ function Sheet({ children, open: controlledOpen, onOpenChange, preventClose = fa
   }, [isOpen, handleSetOpen, preventClose]);
 
   return (
-    <SheetContext.Provider value={{ isOpen, setIsOpen: handleSetOpen, preventClose }}>
+    <SheetContext.Provider
+      value={{ isOpen, setIsOpen: handleSetOpen, preventClose, closeOnOverlayClick }}
+    >
       {children}
     </SheetContext.Provider>
   );
@@ -100,7 +112,7 @@ function SheetContent({
   size = "md",
   hideCloseButton = false,
 }: SheetContentProps) {
-  const { isOpen, setIsOpen, preventClose } = React.useContext(SheetContext);
+  const { isOpen, setIsOpen, preventClose, closeOnOverlayClick } = React.useContext(SheetContext);
   const [shouldRender, setShouldRender] = React.useState(false);
   const [isVisible, setIsVisible] = React.useState(false);
 
@@ -142,7 +154,7 @@ function SheetContent({
       {/* Overlay ligero sin backdrop-blur para evitar repintados costosos en GPU */}
       <div
         onClick={() => {
-          if (!preventClose) setIsOpen(false);
+          if (!preventClose && closeOnOverlayClick) setIsOpen(false);
         }}
         className={cn(
           "fixed inset-0 bg-foreground/35 transition-opacity duration-[180ms] ease-out motion-reduce:transition-none",

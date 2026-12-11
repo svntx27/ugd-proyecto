@@ -207,7 +207,7 @@ export default function InicioPage() {
             href: "/dashboard/usuarios",
             icon: Users,
             iconColor: "text-role-dev bg-role-dev-bg border-role-dev-border",
-            allowedRoles: ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS"],
+            allowedRoles: ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"],
         },
         {
             title: "Ajustes del Sistema",

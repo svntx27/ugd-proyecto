@@ -32,6 +32,17 @@ export interface CreateRepresentativePayload {
 
 export type Lab = Representative;
 
+export interface AppointmentParticipant {
+    user_id: string;
+    doctorando_id?: string | null;
+    nombre: string;
+    email?: string;
+    cedula?: string | null;
+    is_pre_registered?: boolean;
+    added_by?: string | null;
+    added_at?: string;
+}
+
 export interface Appointment {
     id: number;
     user_id?: string | number;
@@ -53,6 +64,8 @@ export interface Appointment {
     usuario_nombre?: string;
     usuario_email?: string;
     usuario_cedula?: string | null;
+    is_group_appointment?: boolean;
+    participants?: AppointmentParticipant[];
 }
 
 export type Reservation = Appointment;
@@ -81,6 +94,7 @@ class AppointmentServiceFacade {
                 estado: r.status || r.estado || 'activo',
                 status: r.status || r.estado || 'activo',
                 userId: r.userId || null,
+                userIsActive: r.userIsActive !== undefined ? Boolean(r.userIsActive) : true,
                 email: r.email || null,
                 role: r.role || null,
                 roleCode: r.roleCode || null,
@@ -144,6 +158,27 @@ class AppointmentServiceFacade {
 
     async updateAppointmentDetails(id: number, data: { notes: string; attendedBy?: string }): Promise<{ message: string, appointment: any }> {
         return api.patch<{ message: string, appointment: any }>(`/appointments/admin/${id}/detalles`, data);
+    }
+
+    async addParticipant(
+        id: number,
+        userId: string
+    ): Promise<{ message: string; participants: AppointmentParticipant[]; is_group_appointment: boolean }> {
+        return api.post(`/appointments/admin/${id}/participants`, { userId });
+    }
+
+    async removeParticipant(
+        id: number,
+        userId: string
+    ): Promise<{ message: string; participants: AppointmentParticipant[]; is_group_appointment: boolean }> {
+        return api.delete(`/appointments/admin/${id}/participants/${userId}`);
+    }
+
+    async syncParticipants(
+        id: number,
+        participantIds: string[]
+    ): Promise<{ message: string; participants: AppointmentParticipant[]; is_group_appointment: boolean }> {
+        return api.put(`/appointments/admin/${id}/participants`, { participantIds });
     }
 
     // Aliases de compatibilidad

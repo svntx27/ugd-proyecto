@@ -14,23 +14,23 @@ const router = Router();
 router.get("/", listRepresentatives);
 router.get("/disponibilidad", getAvailability);
 
-// Gestión Administrativa de Representantes UGD
+// Gestión Administrativa de Representantes UGD (exclusivo DESARROLLADOR y DIRECTOR)
 router.post(
   "/",
   authenticateToken,
-  requireRole("DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"),
+  requireRole("DESARROLLADOR", "DIRECTOR"),
   createRepresentative
 );
 router.put(
   "/:id",
   authenticateToken,
-  requireRole("DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"),
+  requireRole("DESARROLLADOR", "DIRECTOR"),
   updateRepresentative
 );
 router.delete(
   "/:id",
   authenticateToken,
-  requireRole("DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"),
+  requireRole("DESARROLLADOR", "DIRECTOR"),
   deleteRepresentative
 );
 

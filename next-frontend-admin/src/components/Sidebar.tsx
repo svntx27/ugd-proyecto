@@ -58,7 +58,7 @@ const navItems: NavItem[] = [
         name: "Usuarios",
         href: "/dashboard/usuarios",
         icon: Users,
-        allowedRoles: ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS"],
+        allowedRoles: ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"],
     },
     {
         name: "Reportes",

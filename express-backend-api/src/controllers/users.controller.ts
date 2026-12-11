@@ -4,6 +4,58 @@ import type { AuthenticatedRequest } from "../middleware/auth.middleware";
 import { resolveFacultadAndCarrera, syncExpediente } from "../services/academic.service";
 import { sseManager } from "../lib/sse";
 import { computeAppointmentStatus } from "../lib/appointment-status";
+import {
+  getParticipantAppointmentIdsForUser,
+  getParticipantsByAppointmentIds,
+} from "../lib/appointment-participants.helper";
+
+async function loadMergedAppointmentsForUser(
+  userId?: string | null,
+  doctorandoId?: string | null
+) {
+  if (!userId && !doctorandoId) return [];
+
+  const participantApptIds = await getParticipantAppointmentIdsForUser(userId, doctorandoId);
+  const whereConditions = [];
+  if (userId) whereConditions.push({ userId });
+  if (participantApptIds.length > 0) whereConditions.push({ id: { in: participantApptIds } });
+  if (whereConditions.length === 0) return [];
+
+  const rawAppointments = await prisma.appointment.findMany({
+    where: whereConditions.length === 1 ? whereConditions[0] : { OR: whereConditions },
+    include: {
+      representative: true,
+      user: { select: { id: true, name: true, email: true } },
+    },
+    orderBy: [{ date: "desc" }, { startTime: "desc" }],
+  });
+
+  const participantsMap = await getParticipantsByAppointmentIds(rawAppointments.map((a) => a.id));
+
+  return rawAppointments.map((a) => {
+    const participants = participantsMap.get(a.id) || [];
+    const isTitular = Boolean(userId && a.userId === userId);
+    return {
+      id: a.id,
+      date: a.date,
+      startTime: a.startTime,
+      subject: a.subject,
+      notes: a.notes || null,
+      attendedBy: a.attendedBy || null,
+      attendedAt: a.attendedAt || null,
+      notesUpdatedBy: a.notesUpdatedBy || null,
+      notesUpdatedAt: a.notesUpdatedAt || null,
+      status: computeAppointmentStatus(a.date, a.startTime, a.startHour),
+      representative: a.representative?.name || "Asesor UGD",
+      representativeTitle: a.representative?.title || "Analista UGD",
+      representativeLocation: a.representative?.location || "Unidad de Gestión de Doctorados",
+      isGroupAppointment: participants.length > 0,
+      participationRole: isTitular ? ("TITULAR" as const) : ("ACOMPANANTE" as const),
+      titularName: a.user?.name || null,
+      participants,
+    };
+  });
+}
 
 /**
  * GET /users o /api/users
@@ -130,8 +182,9 @@ export async function createStudent(req: AuthenticatedRequest, res: Response): P
     const hasPerm =
       req.user?.permissions.includes("USUARIOS_CREAR") ||
       req.user?.permissions.includes("ESTUDIANTES_CREAR") ||
-      req.user?.role.code === "DESARROLLADOR" ||
-      req.user?.role.code === "DIRECTOR";
+      ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"].includes(
+        req.user?.role.code || ""
+      );
 
     if (!hasPerm) {
       res.status(403).json({ error: "No dispones de privilegios para registrar nuevos estudiantes." });
@@ -369,23 +422,7 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
         })),
         // Caso 1: Estudiante con prefijo doc_
         permissions: ["PROCESOS_VER", "ESTUDIANTES_VER"],
-        appointments: doctorando.user?.appointments
-          ? doctorando.user.appointments.map((a) => ({
-              id: a.id,
-              date: a.date,
-              startTime: a.startTime,
-              subject: a.subject,
-              notes: a.notes || null,
-              attendedBy: a.attendedBy || null,
-              attendedAt: a.attendedAt || null,
-              notesUpdatedBy: a.notesUpdatedBy || null,
-              notesUpdatedAt: a.notesUpdatedAt || null,
-              status: computeAppointmentStatus(a.date, a.startTime, a.startHour),
-              representative: a.representative?.name || "Asesor UGD",
-              representativeTitle: a.representative?.title || "Analista UGD",
-              representativeLocation: a.representative?.location || "Unidad de Gestión de Doctorados",
-            }))
-          : [],
+        appointments: await loadMergedAppointmentsForUser(doctorando.userId, doctorando.id),
       });
       return;
     }
@@ -508,21 +545,7 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
               devengamiento: exp.devengamiento,
             }))
           : [],
-        appointments: user.appointments.map((a) => ({
-          id: a.id,
-          date: a.date,
-          startTime: a.startTime,
-          subject: a.subject,
-          notes: a.notes || null,
-          attendedBy: a.attendedBy || null,
-          attendedAt: a.attendedAt || null,
-          notesUpdatedBy: a.notesUpdatedBy || null,
-          notesUpdatedAt: a.notesUpdatedAt || null,
-          status: computeAppointmentStatus(a.date, a.startTime, a.startHour),
-          representative: a.representative?.name || "Asesor UGD",
-          representativeTitle: a.representative?.title || "Analista UGD",
-          representativeLocation: a.representative?.location || "Unidad de Gestión de Doctorados",
-        })),
+        appointments: await loadMergedAppointmentsForUser(user.id, doc?.id),
       });
       return;
     }
@@ -638,23 +661,7 @@ export async function getUserById(req: AuthenticatedRequest, res: Response): Pro
         })),
         // Caso 3: Búsqueda directa por ID de doctorando
         permissions: ["PROCESOS_VER", "ESTUDIANTES_VER"],
-        appointments: doctorandoDirecto.user?.appointments
-          ? doctorandoDirecto.user.appointments.map((a) => ({
-              id: a.id,
-              date: a.date,
-              startTime: a.startTime,
-              subject: a.subject,
-              notes: a.notes || null,
-              attendedBy: a.attendedBy || null,
-              attendedAt: a.attendedAt || null,
-              notesUpdatedBy: a.notesUpdatedBy || null,
-              notesUpdatedAt: a.notesUpdatedAt || null,
-              status: computeAppointmentStatus(a.date, a.startTime, a.startHour),
-              representative: a.representative?.name || "Asesor UGD",
-              representativeTitle: a.representative?.title || "Analista UGD",
-              representativeLocation: a.representative?.location || "Unidad de Gestión de Doctorados",
-            }))
-          : [],
+        appointments: await loadMergedAppointmentsForUser(doctorandoDirecto.userId, doctorandoDirecto.id),
       });
       return;
     }

@@ -4,17 +4,14 @@ import React from "react";
 import {
     Users,
     Mail,
-    Shield,
     UserCheck,
     UserX,
-    Lock,
     Send,
     ChevronLeft,
     ChevronRight,
     Loader2,
 } from "lucide-react";
 import { User } from "@/services/user.service";
-import { getRoleMeta } from "@/lib/role-badge.helper";
 import { TableEmptyState } from "@/components/common/TableEmptyState";
 
 export interface UsuariosTableProps {
@@ -32,7 +29,6 @@ export interface UsuariosTableProps {
     onToggleUserStatus: (user: User) => void;
     onResetFilters: () => void;
     hasActiveFilters: boolean;
-    getUserRoleCode: (user: User) => string;
     getInitials: (name?: string) => string;
 }
 
@@ -51,7 +47,6 @@ export function UsuariosTable({
     onToggleUserStatus,
     onResetFilters,
     hasActiveFilters,
-    getUserRoleCode,
     getInitials,
 }: UsuariosTableProps) {
     if (loading) {
@@ -59,7 +54,7 @@ export function UsuariosTable({
             <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-12 text-center shadow-xs">
                 <div className="inline-flex items-center gap-2.5 text-primary font-medium text-xs sm:text-sm">
                     <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
-                    <span>Cargando directorio de usuarios UGD...</span>
+                    <span>Cargando directorio de estudiantes UGD...</span>
                 </div>
             </div>
         );
@@ -69,11 +64,11 @@ export function UsuariosTable({
         return (
             <TableEmptyState
                 icon={Users}
-                title="No se encontraron usuarios coincidentes"
+                title="No se encontraron estudiantes coincidentes"
                 description={
                     hasActiveFilters
-                        ? "Intenta modificar los filtros de búsqueda o seleccionar otra categoría."
-                        : "Aún no hay usuarios registrados en el sistema."
+                        ? "Intenta modificar los filtros de búsqueda o el estado seleccionado."
+                        : "Aún no hay estudiantes registrados en el sistema."
                 }
                 actionText={hasActiveFilters ? "Restablecer filtros" : undefined}
                 onAction={hasActiveFilters ? onResetFilters : undefined}
@@ -88,9 +83,8 @@ export function UsuariosTable({
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="border-b border-border bg-surface-subtle/70 text-[11px] font-bold text-foreground-muted uppercase tracking-wider">
-                            <th className="py-3.5 px-6">Usuario</th>
+                            <th className="py-3.5 px-6">Estudiante</th>
                             <th className="py-3.5 px-4">Correo Institucional</th>
-                            <th className="py-3.5 px-4">Categoría / Rol</th>
                             <th className="py-3.5 px-4 text-center">Estado</th>
                             <th className="py-3.5 px-6 text-right">Acción</th>
                         </tr>
@@ -100,9 +94,7 @@ export function UsuariosTable({
                             const isPre = u.isPreRegistered || u.estado === "preregistrado";
                             const isActive = (u.estado === "activo" || u.isActive === true) && !isPre;
                             const isToggling = togglingId === u.id;
-                            const userRoleCode = getUserRoleCode(u);
-                            const userRoleMeta = getRoleMeta(userRoleCode);
-                            const userName = u.full_name || u.name || "Usuario";
+                            const userName = u.full_name || u.name || "Estudiante";
                             const initials = getInitials(userName);
 
                             return (
@@ -140,20 +132,10 @@ export function UsuariosTable({
                                     <td className="py-3.5 px-4">
                                         <div className="flex items-center gap-1.5 text-xs text-foreground-muted font-mono">
                                             <Mail className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                                            <span className="truncate max-w-[280px]" title={u.email}>
+                                            <span className="truncate max-w-[320px]" title={u.email}>
                                                 {u.email}
                                             </span>
                                         </div>
-                                    </td>
-
-                                    {/* Role Category Badge */}
-                                    <td className="py-3.5 px-4">
-                                        <span
-                                            className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${userRoleMeta.bgClass} ${userRoleMeta.borderClass} ${userRoleMeta.textClass}`}
-                                        >
-                                            <Shield className="w-3 h-3" />
-                                            {userRoleMeta.shortLabel}
-                                        </span>
                                     </td>
 
                                     {/* Status Indicator */}
@@ -194,17 +176,6 @@ export function UsuariosTable({
                                                         Próximamente (El estudiante autogestiona su clave)
                                                     </span>
                                                 </div>
-                                            ) : userRoleCode === "DESARROLLADOR" || u.email === "dev@dev.ugd.local" ? (
-                                                <button
-                                                    type="button"
-                                                    disabled
-                                                    title="Cuenta de Desarrollador protegida contra inhabilitación"
-                                                    aria-disabled="true"
-                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border border-border bg-surface-subtle text-muted-subtle opacity-50 cursor-not-allowed select-none shadow-none"
-                                                >
-                                                    <Lock className="w-3.5 h-3.5 text-muted-subtle" />
-                                                    <span>Inhabilitar</span>
-                                                </button>
                                             ) : canEditUsers ? (
                                                 <button
                                                     type="button"
@@ -242,9 +213,7 @@ export function UsuariosTable({
                 {paginatedUsers.map((u) => {
                     const isPre = u.isPreRegistered || u.estado === "preregistrado";
                     const isActive = (u.estado === "activo" || u.isActive === true) && !isPre;
-                    const userRoleCode = getUserRoleCode(u);
-                    const userRoleMeta = getRoleMeta(userRoleCode);
-                    const userName = u.full_name || u.name || "Usuario";
+                    const userName = u.full_name || u.name || "Estudiante";
                     const initials = getInitials(userName);
 
                     return (
@@ -276,14 +245,6 @@ export function UsuariosTable({
                                             </p>
                                         )}
                                     </div>
-                                </div>
-
-                                <div className="shrink-0 flex items-center gap-1.5">
-                                    <span
-                                        className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${userRoleMeta.bgClass} ${userRoleMeta.borderClass} ${userRoleMeta.textClass}`}
-                                    >
-                                        {userRoleMeta.shortLabel}
-                                    </span>
                                 </div>
                             </div>
 
@@ -319,17 +280,6 @@ export function UsuariosTable({
                                             <Send className="w-3.5 h-3.5 text-muted-subtle" />
                                             <span>Invitar</span>
                                         </button>
-                                    ) : userRoleCode === "DESARROLLADOR" || u.email === "dev@dev.ugd.local" ? (
-                                        <button
-                                            type="button"
-                                            disabled
-                                            title="Cuenta de Desarrollador protegida contra inhabilitación"
-                                            aria-disabled="true"
-                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-border bg-surface-subtle text-muted-subtle opacity-50 cursor-not-allowed select-none shadow-none"
-                                        >
-                                            <Lock className="w-3.5 h-3.5 text-muted-subtle" />
-                                            <span>Inhabilitar</span>
-                                        </button>
                                     ) : canEditUsers ? (
                                         <button
                                             type="button"
@@ -361,7 +311,7 @@ export function UsuariosTable({
                         Mostrando{" "}
                         <strong>{filteredUsers.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}</strong> a{" "}
                         <strong>{Math.min(currentPage * pageSize, filteredUsers.length)}</strong> de{" "}
-                        <strong>{filteredUsers.length}</strong> integrantes
+                        <strong>{filteredUsers.length}</strong> estudiantes
                     </span>
                 </div>
 

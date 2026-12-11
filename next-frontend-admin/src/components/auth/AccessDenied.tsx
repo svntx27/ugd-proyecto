@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Home, Lock, ShieldAlert } from "lucide-react";
+import { GraduationCap, Home, ShieldAlert } from "lucide-react";
 import { AuthService } from "@/services/auth.service";
 import { getRoleMeta } from "@/lib/role-badge.helper";
 
@@ -13,76 +13,85 @@ interface AccessDeniedProps {
 
 export function AccessDenied({
     requiredRoles = [],
-    requiredPermission,
     moduleName = "este módulo",
 }: AccessDeniedProps) {
     const user = AuthService.getCurrentUser();
     const currentRoleMeta = getRoleMeta(user?.role_code);
 
+    const authorizedLabels = requiredRoles
+        .filter((code) => code !== "DESARROLLADOR")
+        .map((code) => getRoleMeta(code).label);
+
     return (
-        <div className="relative w-full min-h-[calc(100vh-8rem)] flex flex-col items-center justify-center text-center px-4 py-12 select-none">
-            {/* Watermark 403 de fondo */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none -z-0">
-                <span className="text-[14rem] sm:text-[22rem] font-black text-border/40 tracking-tighter leading-none select-none">
-                    403
-                </span>
-            </div>
+        <main
+            aria-labelledby="access-denied-title"
+            className="fixed inset-0 z-[100] bg-background overflow-y-auto flex items-center justify-center px-6 py-12"
+        >
+            <article className="w-full max-w-lg space-y-8">
+                <p className="inline-flex items-center gap-2.5 text-sm font-bold text-foreground">
+                    <span className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shadow-2xs">
+                        <GraduationCap className="w-4 h-4 text-gold" aria-hidden="true" />
+                    </span>
+                    <span>UGD Admin · UCE</span>
+                </p>
 
-            {/* Contenido */}
-            <div className="relative z-10 max-w-xl w-full flex flex-col items-center space-y-6 bg-card/95 backdrop-blur-md p-8 sm:p-10 rounded-3xl border border-border shadow-sm">
-                <div className="relative">
-                    <div className="w-20 h-20 rounded-3xl border border-warning-border bg-warning-bg flex items-center justify-center shadow-xs">
-                        <Lock className="w-9 h-9 text-warning stroke-[2]" />
-                    </div>
-                </div>
-
-                {/* Encabezado */}
-                <div className="space-y-2">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider text-warning bg-warning-bg border border-warning-border">
-                        Área Institucional Protegida
-                    </div>
-                    <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
-                        Acceso Restringido
-                    </h1>
-                    <p className="text-foreground-muted text-sm sm:text-base max-w-md mx-auto leading-relaxed">
-                        No dispones de los privilegios institucionales suficientes para gestionar{" "}
-                        <span className="text-foreground font-semibold underline decoration-warning/40 underline-offset-4">
-                            {moduleName}
-                        </span>.
+                <header className="space-y-4">
+                    <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-gold-text">
+                        <ShieldAlert className="w-4 h-4 text-gold" aria-hidden="true" />
+                        <span>Error 403 · Permisos insuficientes</span>
                     </p>
-                </div>
 
-                {/* Indicador de sesión */}
-                <div className="w-full flex flex-wrap items-center justify-center gap-2.5 text-xs py-1">
-                    <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-background border border-border">
-                        <span className="text-foreground-muted font-medium">Sesión activa:</span>
-                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-semibold border ${currentRoleMeta.bgClass} ${currentRoleMeta.borderClass} ${currentRoleMeta.textClass}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${currentRoleMeta.dotClass}`} />
-                            {currentRoleMeta.label}
-                        </span>
+                    <h1
+                        id="access-denied-title"
+                        className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground"
+                    >
+                        Acceso restringido
+                    </h1>
+
+                    <p className="text-sm sm:text-base text-foreground-muted leading-relaxed">
+                        Tu cuenta actual no tiene autorización para acceder a{" "}
+                        <strong className="font-semibold text-foreground">{moduleName}</strong>.
+                        Si requieres este permiso para tus funciones, solicita la habilitación a la
+                        Dirección de la Unidad.
+                    </p>
+                </header>
+
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-5 border-y border-border text-sm">
+                    <div className="space-y-1">
+                        <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Sesión activa
+                        </dt>
+                        <dd className="flex items-center gap-2 font-semibold text-foreground">
+                            <span
+                                className={`w-2 h-2 rounded-full shrink-0 ${currentRoleMeta.dotClass}`}
+                                aria-hidden="true"
+                            />
+                            <span>{currentRoleMeta.label}</span>
+                        </dd>
                     </div>
 
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-background border border-border text-foreground-muted font-mono">
-                        Código: SEC-403
+                    <div className="space-y-1">
+                        <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Acceso autorizado
+                        </dt>
+                        <dd className="font-medium text-foreground-soft">
+                            {authorizedLabels.length > 0
+                                ? authorizedLabels.join(", ")
+                                : "Dirección UGD"}
+                        </dd>
                     </div>
-                </div>
+                </dl>
 
-                {/* Botones de acción */}
-                <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
+                <nav aria-label="Acción principal">
                     <Link
                         href="/dashboard"
-                        className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover text-primary-foreground font-semibold px-6 py-2.5 rounded-xl text-sm transition-all shadow-xs"
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold px-5 py-2.5 text-sm transition-colors shadow-2xs"
                     >
-                        <Home className="w-4 h-4" /> Volver al Inicio
+                        <Home className="w-4 h-4" aria-hidden="true" />
+                        <span>Volver al Inicio</span>
                     </Link>
-                    <Link
-                        href="/dashboard/calendario"
-                        className="inline-flex items-center justify-center gap-2 text-foreground-soft hover:text-foreground px-5 py-2.5 rounded-xl text-sm transition-colors border border-border bg-card hover:bg-surface-hover shadow-xs"
-                    >
-                        <ArrowLeft className="w-4 h-4" /> Ir a Calendario
-                    </Link>
-                </div>
-            </div>
-        </div>
+                </nav>
+            </article>
+        </main>
     );
 }

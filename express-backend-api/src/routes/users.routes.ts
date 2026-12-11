@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   authenticateToken,
   checkPermission,
+  requireRole,
 } from "../middleware/auth.middleware";
 import {
   getUsers,
@@ -44,6 +45,27 @@ router.get("/:id", checkPermission("USUARIOS_VER"), getUserById);
  * PUT /api/users/:id
  * Actualiza estado de cuenta, información demográfica, académica o expediente
  */
-router.put("/:id", checkPermission("USUARIOS_EDITAR"), updateUser);
+router.put(
+  "/:id",
+  (req, res, next) => {
+    const authReq = req as import("../middleware/auth.middleware").AuthenticatedRequest;
+    const perms = authReq.user?.permissions || [];
+    const roleCode = authReq.user?.role?.code || "";
+    if (
+      perms.includes("USUARIOS_EDITAR") ||
+      perms.includes("ESTUDIANTES_EDITAR") ||
+      ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"].includes(roleCode)
+    ) {
+      next();
+      return;
+    }
+    requireRole("DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO")(
+      authReq,
+      res,
+      next
+    );
+  },
+  updateUser
+);
 
 export default router;

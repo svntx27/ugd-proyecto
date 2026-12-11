@@ -13,12 +13,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Representative } from "@/services/appointment.service";
+import { getRoleMeta } from "@/lib/role-badge.helper";
 
 export interface RepresentantesTableProps {
     loading: boolean;
     representatives: Representative[];
     filteredReps: Representative[];
     searchQuery: string;
+    canManage: boolean;
     onClearSearch: () => void;
     onOpenCreate: () => void;
     onOpenEdit: (rep: Representative) => void;
@@ -32,6 +34,7 @@ export function RepresentantesTable({
     representatives,
     filteredReps,
     searchQuery,
+    canManage,
     onClearSearch,
     onOpenCreate,
     onOpenEdit,
@@ -71,7 +74,7 @@ export function RepresentantesTable({
                     >
                         Limpiar búsqueda
                     </Button>
-                ) : (
+                ) : canManage ? (
                     <Button
                         onClick={onOpenCreate}
                         size="sm"
@@ -79,7 +82,7 @@ export function RepresentantesTable({
                     >
                         <Plus className="w-3.5 h-3.5 mr-1.5" /> Registrar Primer Representante
                     </Button>
-                )}
+                ) : null}
             </div>
         );
     }
@@ -95,7 +98,7 @@ export function RepresentantesTable({
                             <th className="py-3.5 px-4">Cargo Institucional</th>
                             <th className="py-3.5 px-4">Sede / Ubicación</th>
                             <th className="py-3.5 px-4 text-center">Estado</th>
-                            <th className="py-3.5 px-6 text-right">Acciones</th>
+                            {canManage && <th className="py-3.5 px-6 text-right">Acciones</th>}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle text-sm text-foreground">
@@ -105,6 +108,7 @@ export function RepresentantesTable({
                             const repTitle = rep.title || "Analista UGD";
                             const repLocation = rep.ubicacion || rep.location || defaultUbicacion;
                             const initials = getInitials(repName);
+                            const roleMeta = rep.roleCode ? getRoleMeta(rep.roleCode) : null;
 
                             return (
                                 <tr
@@ -122,9 +126,15 @@ export function RepresentantesTable({
                                                     <span className="font-semibold text-foreground group-hover:text-primary transition-colors">
                                                         {repName}
                                                     </span>
-                                                    {rep.role && (
-                                                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-surface-subtle border border-border text-foreground-soft">
-                                                            {rep.role}
+                                                    {(rep.role || roleMeta) && (
+                                                        <span
+                                                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
+                                                                roleMeta
+                                                                    ? `${roleMeta.bgClass} ${roleMeta.borderClass} ${roleMeta.textClass}`
+                                                                    : "bg-surface-subtle border-border text-foreground-soft"
+                                                            }`}
+                                                        >
+                                                            {roleMeta?.shortLabel || rep.role}
                                                         </span>
                                                     )}
                                                 </div>
@@ -190,28 +200,30 @@ export function RepresentantesTable({
                                     </td>
 
                                     {/* Columna 5: Acciones */}
-                                    <td className="py-3.5 px-6 text-right">
-                                        <div className="flex items-center justify-end gap-1.5">
-                                            <button
-                                                type="button"
-                                                onClick={() => onOpenEdit(rep)}
-                                                title="Editar representante en pantalla completa"
-                                                className="px-2.5 py-1.5 rounded-xl border border-border hover:border-border-strong bg-white hover:bg-surface-hover text-primary text-xs font-medium inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
-                                            >
-                                                <Edit3 className="w-3.5 h-3.5" />
-                                                <span>Editar</span>
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => onDelete(rep)}
-                                                title="Eliminar representante"
-                                                className="px-2.5 py-1.5 rounded-xl border border-destructive-border hover:border-destructive-border bg-white hover:bg-destructive-bg text-destructive text-xs font-medium inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
-                                            >
-                                                <Trash2 className="w-3.5 h-3.5" />
-                                                <span>Eliminar</span>
-                                            </button>
-                                        </div>
-                                    </td>
+                                    {canManage && (
+                                        <td className="py-3.5 px-6 text-right">
+                                            <div className="flex items-center justify-end gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onOpenEdit(rep)}
+                                                    title="Editar representante en pantalla completa"
+                                                    className="px-2.5 py-1.5 rounded-xl border border-border hover:border-border-strong bg-white hover:bg-surface-hover text-primary text-xs font-medium inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                                                >
+                                                    <Edit3 className="w-3.5 h-3.5" />
+                                                    <span>Editar</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onDelete(rep)}
+                                                    title="Eliminar representante"
+                                                    className="px-2.5 py-1.5 rounded-xl border border-destructive-border hover:border-destructive-border bg-white hover:bg-destructive-bg text-destructive text-xs font-medium inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                    <span>Eliminar</span>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    )}
                                 </tr>
                             );
                         })}
@@ -289,24 +301,26 @@ export function RepresentantesTable({
                                     </span>
                                 </div>
 
-                                <div className="flex items-center justify-end gap-2 self-end sm:self-auto">
-                                    <button
-                                        type="button"
-                                        onClick={() => onOpenEdit(rep)}
-                                        className="px-3 py-1.5 rounded-xl border border-border bg-white hover:bg-surface-hover text-primary text-xs font-medium inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
-                                    >
-                                        <Edit3 className="w-3.5 h-3.5" />
-                                        <span>Editar</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => onDelete(rep)}
-                                        className="px-3 py-1.5 rounded-xl border border-destructive-border bg-white hover:bg-destructive-bg text-destructive text-xs font-medium inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
-                                    >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                        <span>Eliminar</span>
-                                    </button>
-                                </div>
+                                {canManage && (
+                                    <div className="flex items-center justify-end gap-2 self-end sm:self-auto">
+                                        <button
+                                            type="button"
+                                            onClick={() => onOpenEdit(rep)}
+                                            className="px-3 py-1.5 rounded-xl border border-border bg-white hover:bg-surface-hover text-primary text-xs font-medium inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                                        >
+                                            <Edit3 className="w-3.5 h-3.5" />
+                                            <span>Editar</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => onDelete(rep)}
+                                            className="px-3 py-1.5 rounded-xl border border-destructive-border bg-white hover:bg-destructive-bg text-destructive text-xs font-medium inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                            <span>Eliminar</span>
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     );

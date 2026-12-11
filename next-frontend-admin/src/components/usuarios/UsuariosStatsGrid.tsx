@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Users, CheckCircle, Clock, XCircle, GraduationCap } from "lucide-react";
+import { GraduationCap, CheckCircle, Clock, XCircle } from "lucide-react";
 import { StatMetricCard } from "@/components/common/StatMetricCard";
 
 export interface UsuariosStatsData {
@@ -9,8 +9,6 @@ export interface UsuariosStatsData {
     active: number;
     inactive: number;
     preRegistered: number;
-    students: number;
-    staff: number;
 }
 
 interface UsuariosStatsGridProps {
@@ -19,12 +17,12 @@ interface UsuariosStatsGridProps {
 
 export function UsuariosStatsGrid({ stats }: UsuariosStatsGridProps) {
     return (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <StatMetricCard
-                icon={Users}
-                label="Total Nómina"
+                icon={GraduationCap}
+                label="Total Estudiantes"
                 value={stats.total}
-                sublabel="integrantes"
+                sublabel="doctorandos"
                 iconContainerClassName="p-2 sm:p-2.5 rounded-xl bg-surface-subtle text-primary border border-border shrink-0"
             />
 
@@ -53,15 +51,6 @@ export function UsuariosStatsGrid({ stats }: UsuariosStatsGridProps) {
                 sublabel="bloqueadas"
                 sublabelClassName="text-[11px] font-normal text-destructive"
                 iconContainerClassName="p-2 sm:p-2.5 rounded-xl bg-destructive-bg text-destructive border border-destructive-border shrink-0"
-            />
-
-            <StatMetricCard
-                icon={GraduationCap}
-                label="Estudiantes"
-                value={stats.students}
-                sublabel="doctorandos"
-                className="col-span-2 sm:col-span-1"
-                iconContainerClassName="p-2 sm:p-2.5 rounded-xl bg-surface-subtle text-role-process border border-border shrink-0"
             />
         </div>
     );

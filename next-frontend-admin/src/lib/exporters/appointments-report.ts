@@ -81,7 +81,21 @@ export const APPOINTMENTS_EXPORT_COLUMNS: ExportColumn<Appointment>[] = [
         header: "Estudiante",
         xlsWidth: 28,
         includeInPdf: true,
-        getValue: (row) => row.usuario_nombre || row.user_nombre || "—",
+        getValue: (row) => {
+            const base = row.usuario_nombre || row.user_nombre || "—";
+            const count = row.participants?.length || 0;
+            return count > 0 ? `${base} (+${count} acomp.)` : base;
+        },
+    },
+    {
+        key: "acompanantes",
+        header: "Acompañantes (Reunión Grupal)",
+        xlsWidth: 34,
+        includeInPdf: false,
+        getValue: (row) =>
+            row.participants && row.participants.length > 0
+                ? row.participants.map((p) => p.nombre).join(", ")
+                : "Individual",
     },
     {
         key: "cedula",
@@ -117,7 +131,11 @@ export const APPOINTMENTS_EXPORT_COLUMNS: ExportColumn<Appointment>[] = [
         header: "Atendido por",
         xlsWidth: 24,
         includeInPdf: true,
-        getValue: (row) => row.attended_by || "Sin registro",
+        getValue: (row) =>
+            (row.attended_by || "").trim() ||
+            row.representative_nombre ||
+            row.lab_nombre ||
+            "Sin registro",
     },
     {
         key: "attended_at",
@@ -134,6 +152,18 @@ export const APPOINTMENTS_EXPORT_COLUMNS: ExportColumn<Appointment>[] = [
         getValue: (row) => (row.notes || "").trim() || "Sin notas registradas",
     },
 ];
+
+const APPOINTMENTS_PDF_COLUMNS: ExportColumn<Appointment>[] = APPOINTMENTS_EXPORT_COLUMNS.map(
+    (col) => {
+        if (col.key !== "notes") return col;
+        return {
+            ...col,
+            pdfWidth: 20,
+            pdfHalign: "center",
+            getValue: (row) => ((row.notes || "").trim().length > 0 ? "Sí" : "No"),
+        };
+    }
+);
 
 const APPOINTMENTS_FILE_PREFIX = "auditoria-citas-ugd";
 
@@ -158,7 +188,7 @@ export async function exportAppointmentsReport(
                 APPOINTMENTS_FILE_PREFIX
             );
         case "pdf":
-            return exportRowsToPdf(appointments, APPOINTMENTS_EXPORT_COLUMNS, {
+            return exportRowsToPdf(appointments, APPOINTMENTS_PDF_COLUMNS, {
                 filePrefix: APPOINTMENTS_FILE_PREFIX,
                 defaultTitle: "REPORTE DE AUDITORÍA DE CITAS PRESENCIALES — UGD",
                 emptyFilterLabel: "Sin filtros específicos (Historial completo)",

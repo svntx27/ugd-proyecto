@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Appointment } from "@/services/appointment.service";
-import { Eye, Trash2, Mail, Building2, Calendar, Clock, User, Loader2, FileText, CheckCircle2 } from "lucide-react";
+import { Eye, Trash2, Mail, Building2, Calendar, Clock, User, Loader2, FileText, CheckCircle2, FileWarning, Users } from "lucide-react";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
 
 interface ViewAppointmentModalProps {
@@ -75,6 +75,24 @@ export function ViewAppointmentModal({
     const solicitanteNombre = appointment.usuario_nombre || appointment.user_nombre || null;
     const solicitanteEmail = appointment.usuario_email || appointment.user_email || null;
     const repNombre = appointment.representative_nombre || appointment.lab_nombre || `ID: ${appointment.representative_id || appointment.lab_id}`;
+    const participants = appointment.participants || [];
+    const hasNotes = Boolean(appointment.notes && appointment.notes.trim().length > 0);
+    const notesAuthor = appointment.notes_updated_by || appointment.attended_by || null;
+    const notesTimestamp = appointment.notes_updated_at || appointment.attended_at || null;
+    const formattedNotesDate = (() => {
+        if (!notesTimestamp) return null;
+        try {
+            return new Date(notesTimestamp).toLocaleString("es-EC", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+            });
+        } catch {
+            return null;
+        }
+    })();
 
     return (
         <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()} preventClose={isDeleting}>
@@ -126,6 +144,24 @@ export function ViewAppointmentModal({
                                 </p>
                             </div>
                         </div>
+                        {participants.length > 0 && (
+                            <div className="pt-2.5 border-t border-border-subtle space-y-1.5">
+                                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-info">
+                                    <Users className="w-3 h-3" />
+                                    Reunión grupal • {participants.length} {participants.length === 1 ? "acompañante" : "acompañantes"}
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {participants.map((p) => (
+                                        <span
+                                            key={p.user_id}
+                                            className="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-medium bg-info-bg text-info border border-info-border"
+                                        >
+                                            {p.nombre}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     {/* Detalles de la Atención y Agenda */}
@@ -178,17 +214,54 @@ export function ViewAppointmentModal({
                             </div>
                         )}
 
-                        {/* Acuerdos y Notas si existen */}
-                        {appointment.notes && (
-                            <div className="space-y-1 pt-1">
-                                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                                    <CheckCircle2 className="w-3 h-3" /> Acuerdos Registrados Oficialmente
+                        {/* Estado de Acuerdos y Notas de la Cita (siempre visible) */}
+                        <div className="space-y-1.5 pt-1">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] text-muted-foreground font-medium block">
+                                    Acuerdos y Notas de la Cita
                                 </span>
-                                <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 text-xs text-foreground leading-relaxed whitespace-pre-wrap">
-                                    {appointment.notes}
-                                </div>
+                                {hasNotes ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-success-bg text-success border border-success-border">
+                                        <CheckCircle2 className="w-3 h-3" />
+                                        Con notas registradas
+                                    </span>
+                                ) : (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-warning-bg text-warning border border-warning-border">
+                                        <FileWarning className="w-3 h-3" />
+                                        Sin notas registradas
+                                    </span>
+                                )}
                             </div>
-                        )}
+
+                            {hasNotes ? (
+                                <div className="p-3 rounded-xl bg-success-bg/60 border border-success-border space-y-2">
+                                    <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap">
+                                        {appointment.notes}
+                                    </p>
+                                    {(notesAuthor || formattedNotesDate) && (
+                                        <p className="text-[10px] text-success pt-1.5 border-t border-success-border">
+                                            {notesAuthor ? `Registrado por ${notesAuthor}` : "Última actualización"}
+                                            {formattedNotesDate ? ` • ${formattedNotesDate}` : ""}
+                                        </p>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="p-3 rounded-xl bg-surface-subtle border border-dashed border-border-strong flex items-center justify-between gap-3">
+                                    <p className="text-xs text-foreground-muted leading-relaxed">
+                                        Aún no se han registrado notas ni acuerdos para esta cita.
+                                    </p>
+                                    {onOpenFullscreen && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onOpenFullscreen(appointment)}
+                                            className="text-[11px] font-semibold text-primary hover:text-primary-hover hover:underline shrink-0 cursor-pointer"
+                                        >
+                                            Agregar notas
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </SheetBody>
 

@@ -289,13 +289,25 @@ export default function HistorialCitasPage() {
             const materia = (app.materia || "").toLowerCase();
             const idStr = String(app.id);
 
+            const matchesParticipant = (app.participants || []).some((p) => {
+                const pName = (p.nombre || "").toLowerCase();
+                const pEmail = (p.email || "").toLowerCase();
+                const pCedula = (p.cedula || "").toLowerCase();
+                return (
+                    pName.includes(searchLower) ||
+                    pEmail.includes(searchLower) ||
+                    pCedula.includes(searchLower)
+                );
+            });
+
             const matchesSearch =
                 !searchLower ||
                 idStr.includes(searchLower) ||
                 repName.includes(searchLower) ||
                 studentName.includes(searchLower) ||
                 studentEmail.includes(searchLower) ||
-                materia.includes(searchLower);
+                materia.includes(searchLower) ||
+                matchesParticipant;
 
             const repId = String(app.representative_id || app.lab_id);
             const matchesRep = selectedRepId === "all" || repId === selectedRepId;

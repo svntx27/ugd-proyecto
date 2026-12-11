@@ -143,8 +143,16 @@ export function CitasHistoryTable({
                                             {app.materia}
                                         </td>
                                         <td className="px-5 py-3.5 text-xs">
-                                            <div className="font-semibold text-foreground">
-                                                {app.usuario_nombre || app.user_nombre || "Estudiante"}
+                                            <div className="font-semibold text-foreground flex items-center gap-1.5 flex-wrap">
+                                                <span>{app.usuario_nombre || app.user_nombre || "Estudiante"}</span>
+                                                {app.participants && app.participants.length > 0 && (
+                                                    <span
+                                                        title={`Acompañantes: ${app.participants.map((p) => p.nombre).join(", ")}`}
+                                                        className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-info-bg text-info border border-info-border"
+                                                    >
+                                                        +{app.participants.length} {app.participants.length === 1 ? "acomp." : "acomps."}
+                                                    </span>
+                                                )}
                                             </div>
                                             <div className="text-muted-subtle">
                                                 {app.usuario_email || app.user_email || ""}

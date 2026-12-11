@@ -5,6 +5,16 @@ import type { AuthenticatedRequest } from "../middleware/auth.middleware";
 import { VALID_TIME_SLOTS } from "./representatives.controller";
 import { getSystemStatus } from "../lib/system-status";
 import { computeAppointmentStatus, isAppointmentPast } from "../lib/appointment-status";
+import {
+  addAppointmentParticipant,
+  getParticipantAppointmentIdsForUser,
+  getParticipantsByAppointmentIds,
+  isUserParticipantInAppointment,
+  removeAppointmentParticipant,
+  resolveParticipantTarget,
+  syncAppointmentParticipants,
+  type ResolvedParticipantTarget,
+} from "../lib/appointment-participants.helper";
 
 export async function createAppointment(req: AuthenticatedRequest, res: Response): Promise<void> {
   try {
@@ -174,18 +184,36 @@ export async function getUserAppointments(req: AuthenticatedRequest, res: Respon
       return;
     }
 
-    const rawAppointments = await prisma.appointment.findMany({
+    const linkedDoc = await prisma.doctorando.findUnique({
       where: { userId },
-      include: { representative: true },
+      select: { id: true },
+    });
+    const participantApptIds = await getParticipantAppointmentIdsForUser(userId, linkedDoc?.id);
+
+    const rawAppointments = await prisma.appointment.findMany({
+      where:
+        participantApptIds.length > 0
+          ? { OR: [{ userId }, { id: { in: participantApptIds } }] }
+          : { userId },
+      include: {
+        representative: true,
+        user: { select: { id: true, name: true, email: true } },
+      },
       orderBy: [{ date: "desc" }, { startTime: "desc" }],
     });
+
+    const participantsMap = await getParticipantsByAppointmentIds(rawAppointments.map((a) => a.id));
 
     const formatted = rawAppointments.map((a) => {
       const startTimeStr = String(a.startTime || `${a.startHour}:00`);
       const status = computeAppointmentStatus(a.date, a.startTime, a.startHour);
+      const participants = participantsMap.get(a.id) || [];
 
       return {
         id: a.id,
+        user_id: a.userId,
+        usuario_nombre: a.user?.name || null,
+        usuario_email: a.user?.email || null,
         representative_id: a.representativeId,
         lab_id: a.representativeId,
         representative_nombre: a.representative.name,
@@ -202,6 +230,9 @@ export async function getUserAppointments(req: AuthenticatedRequest, res: Respon
         notes_updated_by: a.notesUpdatedBy || null,
         notes_updated_at: a.notesUpdatedAt || null,
         estado: status,
+        is_group_appointment: participants.length > 0,
+        participation_role: a.userId === userId ? "TITULAR" : "ACOMPANANTE",
+        participants,
         created_at: a.createdAt,
       };
     });
@@ -228,7 +259,23 @@ export async function cancelAppointment(req: AuthenticatedRequest, res: Response
       where: { id: apptId },
     });
 
-    if (!appointment || appointment.userId !== userId) {
+    if (!appointment) {
+      res.status(404).json({ error: "Cita no encontrada o no autorizada" });
+      return;
+    }
+
+    if (appointment.userId !== userId) {
+      const linkedDoc = await prisma.doctorando.findUnique({
+        where: { userId },
+        select: { id: true },
+      });
+      const isParticipant = await isUserParticipantInAppointment(apptId, userId, linkedDoc?.id);
+      if (isParticipant) {
+        res.status(403).json({
+          error: "Solo el solicitante titular o personal UGD puede cancelar esta cita grupal.",
+        });
+        return;
+      }
       res.status(404).json({ error: "Cita no encontrada o no autorizada" });
       return;
     }
@@ -260,9 +307,12 @@ export async function getAllAppointmentsAdmin(req: AuthenticatedRequest, res: Re
       orderBy: [{ date: "desc" }, { startTime: "desc" }],
     });
 
+    const participantsMap = await getParticipantsByAppointmentIds(rawAppointments.map((a) => a.id));
+
     const formatted = rawAppointments.map((a) => {
       const startTimeStr = String(a.startTime || `${a.startHour}:00`);
       const status = computeAppointmentStatus(a.date, a.startTime, a.startHour);
+      const participants = participantsMap.get(a.id) || [];
 
       return {
         id: a.id,
@@ -284,6 +334,8 @@ export async function getAllAppointmentsAdmin(req: AuthenticatedRequest, res: Re
         notes_updated_by: a.notesUpdatedBy || null,
         notes_updated_at: a.notesUpdatedAt || null,
         estado: status,
+        is_group_appointment: participants.length > 0,
+        participants,
         created_at: a.createdAt,
       };
     });
@@ -521,5 +573,172 @@ export async function updateAppointmentDetails(req: AuthenticatedRequest, res: R
   } catch (error) {
     console.error("Error al actualizar notas/detalles de la cita:", error);
     res.status(500).json({ error: "Error interno al guardar detalles de la cita" });
+  }
+}
+
+export async function addParticipantToAppointment(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const apptId = Number(req.params.id);
+    const rawTargetId = String(req.body?.userId || req.body?.user_id || req.body?.participantId || "").trim();
+
+    if (isNaN(apptId) || !rawTargetId) {
+      res.status(400).json({ error: "Se requiere un ID de cita válido y el identificador del doctorando." });
+      return;
+    }
+
+    const [appointment, target] = await Promise.all([
+      prisma.appointment.findUnique({ where: { id: apptId } }),
+      resolveParticipantTarget(rawTargetId),
+    ]);
+
+    if (!appointment) {
+      res.status(404).json({ error: "Cita no encontrada." });
+      return;
+    }
+
+    if (!target) {
+      res.status(404).json({ error: "El doctorando seleccionado no fue encontrado." });
+      return;
+    }
+
+    if (target.userId && appointment.userId === target.userId) {
+      res.status(400).json({ error: "Este estudiante ya es el solicitante titular de la cita." });
+      return;
+    }
+
+    const addedBy = req.user?.name || "Personal Técnico UGD";
+    await addAppointmentParticipant(apptId, target, addedBy);
+
+    const participantsMap = await getParticipantsByAppointmentIds([apptId]);
+    const participants = participantsMap.get(apptId) || [];
+
+    sseManager.emitAppointmentEvent(
+      "appointment:updated",
+      { id: apptId, participants, is_group_appointment: participants.length > 0 },
+      target.notifyUserId || appointment.userId,
+      [apptId]
+    );
+
+    res.status(201).json({
+      message: "Acompañante agregado a la reunión correctamente.",
+      participants,
+      is_group_appointment: participants.length > 0,
+    });
+  } catch (error) {
+    console.error("Error al agregar acompañante a la cita:", error);
+    res.status(500).json({ error: "Error interno al agregar acompañante a la cita." });
+  }
+}
+
+export async function syncAppointmentParticipantsController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const apptId = Number(req.params.id);
+    const rawIds = req.body?.participantIds;
+
+    if (isNaN(apptId) || !Array.isArray(rawIds)) {
+      res.status(400).json({ error: "Se requiere un ID de cita válido y el arreglo 'participantIds'." });
+      return;
+    }
+
+    const appointment = await prisma.appointment.findUnique({
+      where: { id: apptId },
+      include: { user: { select: { id: true, doctorando: { select: { id: true } } } } },
+    });
+
+    if (!appointment) {
+      res.status(404).json({ error: "Cita no encontrada." });
+      return;
+    }
+
+    const titularUserId = appointment.userId;
+    const titularDocId = appointment.user?.doctorando?.id || null;
+
+    const uniqueRawIds = Array.from(new Set(rawIds.map((x: unknown) => String(x || "").trim()).filter(Boolean)));
+    const resolvedList = await Promise.all(uniqueRawIds.map((rid) => resolveParticipantTarget(rid)));
+
+    const seenKeys = new Set<string>();
+    const validTargets: ResolvedParticipantTarget[] = [];
+
+    for (const target of resolvedList) {
+      if (!target) continue;
+      if (target.userId && target.userId === titularUserId) continue;
+      if (target.doctorandoId && titularDocId && target.doctorandoId === titularDocId) continue;
+
+      const dedupeKey = target.userId ? `u:${target.userId}` : `d:${target.doctorandoId}`;
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+      validTargets.push(target);
+    }
+
+    if (uniqueRawIds.length > 0 && validTargets.length === 0) {
+      res.status(400).json({
+        error: "No se pudo vincular ninguno de los doctorandos seleccionados. Verifica que existan en el padrón.",
+      });
+      return;
+    }
+
+    const addedBy = req.user?.name || "Personal Técnico UGD";
+    await syncAppointmentParticipants(apptId, validTargets, addedBy);
+
+    const participantsMap = await getParticipantsByAppointmentIds([apptId]);
+    const participants = participantsMap.get(apptId) || [];
+
+    sseManager.emitAppointmentEvent(
+      "appointment:updated",
+      { id: apptId, participants, is_group_appointment: participants.length > 0 },
+      appointment.userId,
+      [apptId]
+    );
+
+    res.json({
+      message:
+        participants.length > 0
+          ? `Lista de acompañantes actualizada (${participants.length} ${participants.length === 1 ? "participante" : "participantes"}).`
+          : "La cita volvió a modalidad individual (sin acompañantes).",
+      participants,
+      is_group_appointment: participants.length > 0,
+    });
+  } catch (error) {
+    console.error("Error al sincronizar acompañantes de la cita:", error);
+    res.status(500).json({ error: "Error interno al guardar la lista de acompañantes." });
+  }
+}
+
+export async function removeParticipantFromAppointment(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const apptId = Number(req.params.id);
+    const targetUserId = String(req.params.userId || "").trim();
+
+    if (isNaN(apptId) || !targetUserId) {
+      res.status(400).json({ error: "Parámetros de cita o participante no válidos." });
+      return;
+    }
+
+    const appointment = await prisma.appointment.findUnique({ where: { id: apptId } });
+    if (!appointment) {
+      res.status(404).json({ error: "Cita no encontrada." });
+      return;
+    }
+
+    await removeAppointmentParticipant(apptId, targetUserId);
+
+    const participantsMap = await getParticipantsByAppointmentIds([apptId]);
+    const participants = participantsMap.get(apptId) || [];
+
+    sseManager.emitAppointmentEvent(
+      "appointment:updated",
+      { id: apptId, participants, is_group_appointment: participants.length > 0 },
+      targetUserId,
+      [apptId]
+    );
+
+    res.json({
+      message: "Acompañante retirado de la cita correctamente.",
+      participants,
+      is_group_appointment: participants.length > 0,
+    });
+  } catch (error) {
+    console.error("Error al retirar acompañante de la cita:", error);
+    res.status(500).json({ error: "Error interno al retirar acompañante de la cita." });
   }
 }

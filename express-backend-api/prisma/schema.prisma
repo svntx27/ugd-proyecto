@@ -57,9 +57,10 @@ model User {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  appointments   Appointment[]
-  doctorando     Doctorando?
-  representative Representative?
+  appointments              Appointment[]
+  appointmentParticipations AppointmentParticipant[]
+  doctorando                Doctorando?
+  representative            Representative?
 
   @@map("users")
 }
@@ -97,11 +98,31 @@ model Appointment {
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
-  representative   Representative @relation(fields: [representativeId], references: [id], onDelete: Cascade)
-  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  representative   Representative           @relation(fields: [representativeId], references: [id], onDelete: Cascade)
+  user             User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  participants     AppointmentParticipant[]
 
   @@unique([representativeId, date, startTime])
   @@map("appointments")
+}
+
+model AppointmentParticipant {
+  id            String      @id @default(dbgenerated("gen_random_uuid()::text"))
+  appointmentId Int
+  userId        String?
+  doctorandoId  String?
+  addedBy       String?
+  addedAt       DateTime    @default(now())
+
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  user          User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  doctorando    Doctorando? @relation(fields: [doctorandoId], references: [id], onDelete: Cascade)
+
+  @@unique([appointmentId, userId])
+  @@unique([appointmentId, doctorandoId])
+  @@index([userId])
+  @@index([doctorandoId])
+  @@map("appointment_participants")
 }
 
 model SystemSetting {
@@ -206,7 +227,8 @@ model Doctorando {
   facultad            Facultad?            @relation(fields: [facultadId], references: [id], onDelete: SetNull)
   carrera             Carrera?             @relation(fields: [carreraId], references: [id], onDelete: SetNull)
   user                User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
-  expedientes         ExpedienteDoctoral[]
+  expedientes               ExpedienteDoctoral[]
+  appointmentParticipations AppointmentParticipant[]
 
   @@index([apellidos, nombres])
   @@index([facultadId])

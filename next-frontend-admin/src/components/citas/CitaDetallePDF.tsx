@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Appointment } from "@/services/appointment.service";
+import { Appointment, AppointmentParticipant } from "@/services/appointment.service";
 import { UserAppointment, UserDetail } from "@/services/user.service";
 
 export interface CitaDetallePDFProps {
@@ -22,6 +22,7 @@ export interface CitaDetallePDFProps {
     notes: string;
     attendedBy: string;
     attendedAtStr?: string | null;
+    participants?: AppointmentParticipant[];
 }
 
 export function CitaDetallePDF({
@@ -41,6 +42,7 @@ export function CitaDetallePDF({
     notes,
     attendedBy,
     attendedAtStr,
+    participants = [],
 }: CitaDetallePDFProps) {
     return (
         <>
@@ -146,6 +148,24 @@ export function CitaDetallePDF({
                             <p><strong>Motivo Original:</strong> {subject}</p>
                         </div>
                     </div>
+
+                    {/* ACOMPAÑANTES / REUNIÓN GRUPAL (SI EXISTEN) */}
+                    {participants.length > 0 && (
+                        <div className="border border-gray-300 rounded p-2.5 mb-4 text-[8.5pt] bg-[#FAF8F5]/30 print-avoid-break">
+                            <h4 className="font-bold text-[#172D4D] text-[9pt] border-b border-gray-200 pb-1 mb-2 uppercase">
+                                Doctorandos Acompañantes (Reunión Grupal — {participants.length})
+                            </h4>
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                                {participants.map((p, idx) => (
+                                    <p key={p.user_id}>
+                                        <strong>{idx + 1}. {p.nombre}</strong>
+                                        {p.cedula ? ` — C.I. ${p.cedula}` : ""}
+                                        {p.email ? ` (${p.email})` : ""}
+                                    </p>
+                                ))}
+                            </div>
+                        </div>
+                    )}
 
                     {/* ACUERDOS Y NOTAS REGISTRADAS */}
                     <div className="border border-gray-300 rounded p-3 mb-6">

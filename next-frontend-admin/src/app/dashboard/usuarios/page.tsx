@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { UserService, User, NewDoctorandoPayload } from "@/services/user.service";
 import { AuthService, AdminUser } from "@/services/auth.service";
 import { RoleGuard } from "@/components/auth/RoleGuard";
-import { getRoleMeta } from "@/lib/role-badge.helper";
 import { Users, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,10 +15,13 @@ import { UsuariosTable } from "@/components/usuarios/UsuariosTable";
 import { DoctorandoRegisterView } from "@/components/usuarios/DoctorandoRegisterView";
 import { UserToggleStatusDialog } from "@/components/usuarios/UserToggleStatusDialog";
 
-const getUserRoleCode = (u: User): string => {
-    if (u.role_code) return u.role_code.toUpperCase();
-    if (u.role === "student" || u.userType === "student" || u.userType === "Estudiante") return "ESTUDIANTE";
-    return (u.role || "ADMIN").toUpperCase();
+const isStudentUser = (u: User): boolean => {
+    const roleCode = (u.role_code || "").toUpperCase();
+    if (roleCode) return roleCode === "ESTUDIANTE";
+    if (u.isPreRegistered || u.estado === "preregistrado" || u.doctorando_id) return true;
+    const role = (u.role || "").toLowerCase();
+    const userType = (u.userType || "").toLowerCase();
+    return role === "student" || role === "estudiante" || userType === "student" || userType === "estudiante";
 };
 
 const getInitials = (name?: string) => {
@@ -37,7 +39,6 @@ export default function UsuariosPage() {
     const [users, setUsers] = useState<User[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
-    const [categoryFilter, setCategoryFilter] = useState<string>("all");
     const [statusFilter, setStatusFilter] = useState<string>("all");
 
     const handleOpenUserDetail = (u: User) => {
@@ -91,10 +92,10 @@ export default function UsuariosPage() {
         try {
             setLoading(true);
             const data = await UserService.listUsers();
-            setUsers(data);
+            setUsers(data.filter(isStudentUser));
         } catch (error) {
-            console.error("Error al cargar usuarios", error);
-            toast.error("Error al obtener la lista de usuarios");
+            console.error("Error al cargar estudiantes", error);
+            toast.error("Error al obtener la lista de estudiantes");
         } finally {
             setLoading(false);
         }
@@ -111,30 +112,8 @@ export default function UsuariosPage() {
 
     // Role permissions
     const userRole = currentUser?.role_code || "";
-    const canCreateUsers = ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS"].includes(userRole);
-    const canEditUsers = ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS"].includes(userRole);
-
-    // Dynamic categories extracted from user role codes
-    const dynamicCategories = useMemo(() => {
-        const categoriesMap = new Map<string, { code: string; label: string; count: number }>();
-
-        users.forEach((u) => {
-            const code = getUserRoleCode(u);
-            const meta = getRoleMeta(code);
-            const current = categoriesMap.get(code);
-            if (current) {
-                current.count += 1;
-            } else {
-                categoriesMap.set(code, {
-                    code,
-                    label: meta.label,
-                    count: 1,
-                });
-            }
-        });
-
-        return Array.from(categoriesMap.values());
-    }, [users]);
+    const canCreateUsers = ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"].includes(userRole);
+    const canEditUsers = ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"].includes(userRole);
 
     // Statistics including pre-registered students
     const stats = useMemo(() => {
@@ -142,21 +121,10 @@ export default function UsuariosPage() {
         const active = users.filter((u) => (u.estado === "activo" || u.isActive === true) && !u.isPreRegistered).length;
         const preRegistered = users.filter((u) => u.isPreRegistered || u.estado === "preregistrado").length;
         const inactive = users.filter((u) => (u.estado === "inactivo" || u.isActive === false) && !u.isPreRegistered).length;
-        const students = users.filter((u) => getUserRoleCode(u) === "ESTUDIANTE").length;
-        const staff = total - students;
-        return { total, active, inactive, preRegistered, students, staff };
+        return { total, active, inactive, preRegistered };
     }, [users]);
 
-    // Selected category metadata for custom dropdown display
-    const selectedCategoryMeta = useMemo(() => {
-        if (categoryFilter === "all") {
-            return { label: "Todas las Categorías", count: stats.total };
-        }
-        const cat = dynamicCategories.find((c) => c.code === categoryFilter);
-        return cat ? { label: cat.label, count: cat.count } : { label: "Categoría", count: 0 };
-    }, [categoryFilter, dynamicCategories, stats.total]);
-
-    // Filtered users
+    // Filtered students
     const filteredUsers = useMemo(() => {
         return users.filter((u) => {
             const nameStr = (u.full_name || u.name || "").toLowerCase();
@@ -169,9 +137,6 @@ export default function UsuariosPage() {
 
             const matchesSearch = !query || nameStr.includes(query) || emailStr.includes(query) || matchesCedula;
 
-            const uRole = getUserRoleCode(u);
-            const matchesCategory = categoryFilter === "all" || uRole === categoryFilter;
-
             const isPre = u.isPreRegistered || u.estado === "preregistrado";
             const isActive = (u.estado === "activo" || u.isActive === true) && !isPre;
             const isInactive = (u.estado === "inactivo" || u.isActive === false) && !isPre;
@@ -182,14 +147,14 @@ export default function UsuariosPage() {
                 (statusFilter === "preregistered" && isPre) ||
                 (statusFilter === "inactive" && isInactive);
 
-            return matchesSearch && matchesCategory && matchesStatus;
+            return matchesSearch && matchesStatus;
         });
-    }, [users, search, categoryFilter, statusFilter]);
+    }, [users, search, statusFilter]);
 
     // Reset page to 1 when filters change
     useEffect(() => {
         setCurrentPage(1);
-    }, [search, categoryFilter, statusFilter, pageSize]);
+    }, [search, statusFilter, pageSize]);
 
     // Pagination calculations
     const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
@@ -281,18 +246,17 @@ export default function UsuariosPage() {
         }
     };
 
-    const hasActiveFilters = Boolean(search || categoryFilter !== "all" || statusFilter !== "all");
+    const hasActiveFilters = Boolean(search || statusFilter !== "all");
 
     const handleResetFilters = () => {
         setSearch("");
-        setCategoryFilter("all");
         setStatusFilter("all");
     };
 
     return (
         <RoleGuard
-            allowedRoles={["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS"]}
-            moduleName="Directorio de Usuarios"
+            allowedRoles={["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"]}
+            moduleName="Directorio de Estudiantes"
         >
             <div className={`space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full px-2 sm:px-0 ${isRegistering ? "pb-28 lg:pb-16" : "pb-16"}`}>
                 {isRegistering ? (
@@ -313,10 +277,10 @@ export default function UsuariosPage() {
                                 </div>
                                 <div>
                                     <h1 className="text-lg sm:text-2xl font-bold text-foreground tracking-tight">
-                                        Directorio de Usuarios
+                                        Directorio de Estudiantes
                                     </h1>
                                     <p className="text-muted-foreground text-xs sm:text-sm">
-                                        Supervisa las cuentas y accesos autorizados en la plataforma UGD UCE.
+                                        Supervisa las cuentas y accesos de los estudiantes doctorandos en la plataforma UGD UCE.
                                     </p>
                                 </div>
                             </div>
@@ -344,13 +308,8 @@ export default function UsuariosPage() {
                         <UsuariosFilterBar
                             search={search}
                             onSearchChange={setSearch}
-                            categoryFilter={categoryFilter}
-                            onCategoryChange={setCategoryFilter}
                             statusFilter={statusFilter}
                             onStatusChange={setStatusFilter}
-                            dynamicCategories={dynamicCategories}
-                            selectedCategoryMeta={selectedCategoryMeta}
-                            totalCount={stats.total}
                         />
 
                         {/* Master Directory: Adaptive View */}
@@ -369,7 +328,6 @@ export default function UsuariosPage() {
                             onToggleUserStatus={setUserToToggle}
                             onResetFilters={handleResetFilters}
                             hasActiveFilters={hasActiveFilters}
-                            getUserRoleCode={getUserRoleCode}
                             getInitials={getInitials}
                         />
 
@@ -379,7 +337,6 @@ export default function UsuariosPage() {
                             onClose={() => setUserToToggle(null)}
                             onConfirm={handleConfirmToggleState}
                             isSubmitting={!!togglingId}
-                            getUserRoleCode={getUserRoleCode}
                         />
                     </>
                 )}

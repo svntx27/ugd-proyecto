@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { AppointmentParticipant } from './appointment.service';
 
 export interface User {
     id: string | number;
@@ -101,6 +102,10 @@ export interface UserAppointment {
     representative: string;
     representativeTitle?: string | null;
     representativeLocation?: string | null;
+    isGroupAppointment?: boolean;
+    participationRole?: "TITULAR" | "ACOMPANANTE";
+    titularName?: string | null;
+    participants?: AppointmentParticipant[];
 }
 
 export interface PermissionDetail {

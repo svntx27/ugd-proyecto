@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
     Calendar,
     Clock,
@@ -10,70 +10,98 @@ import {
     FileText,
     Save,
     Loader2,
-    Shield,
     MapPin,
-    GraduationCap,
     Mail,
     IdCard,
-    FileSignature,
-    Info,
     Edit3,
-    History
+    History,
+    Users,
+    UserPlus,
+    CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { AppointmentService, Appointment } from "@/services/appointment.service";
+import { AppointmentService, Appointment, AppointmentParticipant } from "@/services/appointment.service";
 import { UserAppointment, UserDetail } from "@/services/user.service";
 import { AdminUser } from "@/services/auth.service";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
 import { CitaDetallePDF } from "./CitaDetallePDF";
+import { ManageParticipantsSheet } from "./ManageParticipantsSheet";
 
-export interface CitaDetalleFullscreenViewProps {
-    appointment: UserAppointment | Appointment;
+type AppointmentLike = Partial<Appointment> & Partial<UserAppointment> & { id: number };
+
+export interface CitaDetalleFullscreenViewProps<
+    T extends UserAppointment | Appointment = UserAppointment | Appointment
+> {
+    appointment: T;
     user?: UserDetail | null;
     currentUser?: AdminUser | null;
     onBack: () => void;
-    onAppointmentUpdated?: (updatedAppointment: any) => void;
+    onAppointmentUpdated?: (updatedAppointment: T) => void;
     canEditNotes?: boolean;
 }
 
-export function CitaDetalleFullscreenView({
+function getInitials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return name.slice(0, 2).toUpperCase() || "UG";
+}
+
+function formatDateTime(iso?: string | null): string {
+    if (!iso) return "";
+    try {
+        return new Date(iso).toLocaleString("es-EC", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+        });
+    } catch {
+        return String(iso);
+    }
+}
+
+export function CitaDetalleFullscreenView<
+    T extends UserAppointment | Appointment = UserAppointment | Appointment
+>({
     appointment,
     user,
     currentUser,
     onBack,
     onAppointmentUpdated,
     canEditNotes = true,
-}: CitaDetalleFullscreenViewProps) {
-    const rawDate = (appointment as any).date || (appointment as any).fecha || "";
-    const rawTime = (appointment as any).startTime || (appointment as any).hora_inicio || "08:00";
-    const status = (appointment as any).status || (appointment as any).estado || "activa";
-    const subject = (appointment as any).subject || (appointment as any).materia || "Atención Presencial UGD";
+}: CitaDetalleFullscreenViewProps<T>) {
+    const appt: AppointmentLike = appointment;
+    const rawDate = appt.date || appt.fecha || "";
+    const rawTime = String(appt.startTime || appt.hora_inicio || "08:00");
+    const status = appt.status || appt.estado || "activa";
+    const subject = appt.subject || appt.materia || "Atención Presencial UGD";
     const repName =
-        (appointment as any).representative ||
-        (appointment as any).representative_nombre ||
-        (appointment as any).lab_nombre ||
+        appt.representative ||
+        appt.representative_nombre ||
+        appt.lab_nombre ||
         "Asesor UGD";
-    const repTitle = (appointment as any).representativeTitle || "Analista UGD";
+    const repTitle = appt.representativeTitle || "Analista UGD";
     const repLocation =
-        (appointment as any).representativeLocation || "Unidad de Gestión de Doctorados (UGD)";
+        appt.representativeLocation || "Unidad de Gestión de Doctorados (UGD)";
 
-    // Datos del Doctorando / Estudiante
+    // Datos del Doctorando / Solicitante
     const studentName =
         user?.full_name ||
         user?.name ||
-        (appointment as any).usuario_nombre ||
-        (appointment as any).user_nombre ||
+        appt.usuario_nombre ||
+        appt.user_nombre ||
         "Estudiante UGD";
     const studentEmail =
         user?.email ||
-        (appointment as any).usuario_email ||
-        (appointment as any).user_email ||
+        appt.usuario_email ||
+        appt.user_email ||
         "No registrado";
     const studentCedula =
         user?.demograficos?.cedula ||
         user?.cedula ||
-        (appointment as any).usuario_cedula ||
+        appt.usuario_cedula ||
         "No registrada";
     const studentProgram =
         user?.expedientes?.[0]?.programaDoctoral ||
@@ -81,44 +109,67 @@ export function CitaDetalleFullscreenView({
         "Programa Doctoral UGD";
     const studentFacultad = user?.academico?.facultad || "Universidad Central del Ecuador";
 
-    // Responsable institucional automático por sesión activa (no falsificable)
+    // Responsable institucional automático por sesión activa
     const currentUserFullName =
         currentUser?.full_name ||
-        (currentUser as any)?.name ||
+        (currentUser as (AdminUser & { name?: string }) | null | undefined)?.name ||
         "Personal Técnico UGD";
 
     // Estado local para edición de notas/acuerdos
-    const [notes, setNotes] = useState<string>((appointment as any).notes || "");
+    const initialNotes = appt.notes || "";
+    const [notes, setNotes] = useState<string>(initialNotes);
     const [saving, setSaving] = useState(false);
-    const [isEditingNotes, setIsEditingNotes] = useState(!notes);
+    const [isEditingNotes, setIsEditingNotes] = useState(!initialNotes);
+    const saveNotesLockRef = useRef(false);
+
+    // Estado local para acompañantes / reunión grupal
+    const [participants, setParticipants] = useState<AppointmentParticipant[]>(
+        appt.participants || []
+    );
+    const [participantsSheetOpen, setParticipantsSheetOpen] = useState(false);
+
+    const titularUserId = String(appt.user_id || user?.id || "");
 
     const attendedBy =
-        (appointment as any).attendedBy ||
-        (appointment as any).attended_by ||
+        appt.attendedBy ||
+        appt.attended_by ||
         currentUserFullName;
 
     const attendedAtStr =
-        (appointment as any).attendedAt ||
-        (appointment as any).attended_at;
+        appt.attendedAt ||
+        appt.attended_at;
 
     const notesUpdatedBy =
-        (appointment as any).notesUpdatedBy ||
-        (appointment as any).notes_updated_by;
+        appt.notesUpdatedBy ||
+        appt.notes_updated_by;
 
     const notesUpdatedAtStr =
-        (appointment as any).notesUpdatedAt ||
-        (appointment as any).notes_updated_at;
+        appt.notesUpdatedAt ||
+        appt.notes_updated_at;
 
-    // Estado visual del turno con tokens de globals.css
     const statusMeta = getAppointmentStatusMeta(status);
+    const hasSavedNotes = Boolean(notes.trim());
 
-    // Manejo de guardado de notas con trazabilidad automática
+    const handleParticipantsSaved = (nextParticipants: AppointmentParticipant[], isGroup: boolean) => {
+        setParticipants(nextParticipants);
+        if (onAppointmentUpdated) {
+            onAppointmentUpdated({
+                ...appointment,
+                participants: nextParticipants,
+                is_group_appointment: isGroup,
+                isGroupAppointment: isGroup,
+            } as T);
+        }
+    };
+
     const handleSaveNotes = async () => {
+        if (saveNotesLockRef.current || saving) return;
         if (!notes.trim()) {
             toast.error("Por favor, ingrese el detalle o acuerdos del turno");
             return;
         }
 
+        saveNotesLockRef.current = true;
         setSaving(true);
         try {
             const res = await AppointmentService.updateAppointmentDetails(appointment.id, {
@@ -137,17 +188,17 @@ export function CitaDetalleFullscreenView({
                     attendedAt: isFirstTime ? new Date().toISOString() : attendedAtStr,
                     notesUpdatedBy: !isFirstTime ? currentUserFullName : notesUpdatedBy,
                     notesUpdatedAt: !isFirstTime ? new Date().toISOString() : notesUpdatedAtStr,
-                });
+                } as T);
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("Error al guardar acuerdos de cita:", error);
-            toast.error(error.message || "No se pudieron guardar las notas de la cita");
+            toast.error(error instanceof Error ? error.message : "No se pudieron guardar las notas de la cita");
         } finally {
             setSaving(false);
+            saveNotesLockRef.current = false;
         }
     };
 
-    // Impresión en PDF con nomenclatura oficial: [cedula]_[fecha]_Detalle_Cita_UGD.pdf
     const handlePrint = () => {
         const originalTitle = document.title;
         const cleanCedula = String(studentCedula).trim().replace(/[^a-zA-Z0-9]/g, "") || "SIN_CEDULA";
@@ -162,372 +213,357 @@ export function CitaDetalleFullscreenView({
     };
 
     return (
-        <div className="space-y-6 animate-fade-in w-full max-w-7xl mx-auto pb-16">
-            {/* BARRA SUPERIOR DE NAVEGACIÓN Y ACCIONES */}
-            <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onBack}
-                        className="rounded-xl border-border text-xs font-semibold shrink-0 cursor-pointer hover:bg-surface-hover"
-                        title="Volver a la vista anterior"
-                    >
-                        <ArrowLeft className="w-4 h-4 mr-1.5" />
-                        <span>Volver</span>
-                    </Button>
-
-                    <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${statusMeta.badgeClass}`}>
-                                <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
-                                <span>{statusMeta.label}</span>
-                                <span className="opacity-40">·</span>
-                                <span className="font-mono">Turno #{appointment.id}</span>
+        <div className="w-full max-w-6xl mx-auto pb-16 space-y-6 animate-fade-in">
+            {/* CABECERA LIMPIA SIN CONTENEDOR PESADO */}
+            <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-border">
+                <div className="space-y-2.5 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                            type="button"
+                            onClick={onBack}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground-muted hover:text-foreground transition-colors cursor-pointer mr-1"
+                        >
+                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <span>Volver</span>
+                        </button>
+                        <span className="text-border-strong">/</span>
+                        <span className="font-mono text-xs font-semibold text-foreground-muted">
+                            Turno #{appointment.id}
+                        </span>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusMeta.badgeClass}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                            <span>{statusMeta.label}</span>
+                        </span>
+                        {participants.length > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-info-bg text-info border-info-border">
+                                <Users className="w-3 h-3" />
+                                <span>Reunión grupal (+{participants.length})</span>
                             </span>
-                        </div>
-                        <h1 className="text-lg sm:text-2xl font-bold text-foreground truncate">
-                            Ficha de Cita Presencial y Acuerdos
+                        )}
+                    </div>
+
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+                            Ficha de Cita Presencial
                         </h1>
-                        <p className="text-xs text-muted-foreground truncate">
-                            Gestión de acuerdos, compromisos e impresión de constancia oficial.
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                            Registro oficial de asistencia, participantes y acuerdos suscritos.
                         </p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-2.5 shrink-0">
                     <Button
                         type="button"
                         onClick={handlePrint}
-                        className="rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-xs shadow-xs cursor-pointer px-4 py-2"
+                        className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs px-4 py-2.5 shadow-2xs cursor-pointer w-full sm:w-auto"
                         title={`Imprimir constancia oficial: ${studentCedula}_${rawDate}_Detalle_Cita_UGD.pdf`}
                     >
                         <Printer className="w-4 h-4 mr-2" />
-                        <span>Imprimir detalle cita</span>
+                        <span>Imprimir constancia</span>
                     </Button>
                 </div>
-            </div>
+            </header>
 
-            {/* CONTENIDO PRINCIPAL EN PANTALLA COMPLETA */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* COLUMNA IZQUIERDA: RESUMEN DE LA CITA Y ESTUDIANTE */}
-                <div className="space-y-6 lg:col-span-1">
-                    {/* Tarjeta del Estudiante / Doctorando */}
-                    <div className="bg-card border border-border rounded-2xl p-5 shadow-xs space-y-4">
-                        <div className="flex items-center gap-2.5 pb-3 border-b border-border-subtle">
-                            <div className="p-2 rounded-xl bg-accent text-accent-foreground border border-border-strong">
-                                <GraduationCap className="w-4 h-4 text-primary" />
-                            </div>
-                            <div>
-                                <h2 className="text-sm font-bold text-foreground">Datos del Integrante</h2>
-                                <p className="text-[11px] text-muted-foreground">Doctorando / Solicitante</p>
-                            </div>
+            {/* SUPERFICIE ÚNICA EDITORIAL: 2 COLUMNAS DIVIDIDAS POR LÍNEA SUTIL */}
+            <section className="bg-card border border-border rounded-2xl shadow-2xs overflow-hidden">
+                <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-border-subtle">
+                    {/* COLUMNA PRINCIPAL (8/12): MOTIVO + ACUERDOS Y NOTAS */}
+                    <div className="lg:col-span-8 p-5 sm:p-8 flex flex-col gap-7">
+                        {/* Motivo del Turno */}
+                        <div className="space-y-1.5 pb-6 border-b border-border-subtle">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-subtle block">
+                                Motivo o Trámite Registrado
+                            </span>
+                            <p className="text-base sm:text-lg font-semibold text-foreground leading-snug">
+                                {subject}
+                            </p>
                         </div>
 
-                        <div className="space-y-3 text-xs">
-                            <div>
-                                <span className="text-[11px] font-medium text-muted-foreground block">Nombre Completo</span>
-                                <span className="font-semibold text-foreground text-sm">{studentName}</span>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border-subtle">
-                                <div>
-                                    <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                                        <IdCard className="w-3 h-3 text-primary" /> Cédula
-                                    </span>
-                                    <span className="font-semibold text-foreground font-mono">{studentCedula}</span>
-                                </div>
-                                <div>
-                                    <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                                        <Mail className="w-3 h-3 text-primary" /> Correo
-                                    </span>
-                                    <span className="font-medium text-foreground truncate block" title={studentEmail}>
-                                        {studentEmail}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="pt-1 border-t border-border-subtle">
-                                <span className="text-[11px] font-medium text-muted-foreground block">Programa Doctoral</span>
-                                <span className="font-medium text-foreground">{studentProgram}</span>
-                            </div>
-
-                            {studentFacultad && (
-                                <div className="pt-1 border-t border-border-subtle">
-                                    <span className="text-[11px] font-medium text-muted-foreground block">Facultad</span>
-                                    <span className="text-muted-foreground">{studentFacultad}</span>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Tarjeta de Datos del Turno y Asesoría */}
-                    <div className="bg-card border border-border rounded-2xl p-5 shadow-xs space-y-4">
-                        <div className="flex items-center gap-2.5 pb-3 border-b border-border-subtle">
-                            <div className="p-2 rounded-xl bg-accent text-accent-foreground border border-border-strong">
-                                <Calendar className="w-4 h-4 text-primary" />
-                            </div>
-                            <div>
-                                <h2 className="text-sm font-bold text-foreground">Detalle del Turno</h2>
-                                <p className="text-[11px] text-muted-foreground">Información de agenda y asesor UGD</p>
-                            </div>
-                        </div>
-
-                        <div className="space-y-3 text-xs">
-                            <div className="grid grid-cols-2 gap-2">
-                                <div>
-                                    <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                                        <Calendar className="w-3 h-3 text-primary" /> Fecha
-                                    </span>
-                                    <span className="font-semibold text-foreground">{rawDate}</span>
-                                </div>
-                                <div>
-                                    <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                                        <Clock className="w-3 h-3 text-primary" /> Hora
-                                    </span>
-                                    <span className="font-semibold text-foreground">{rawTime}</span>
-                                </div>
-                            </div>
-
-                            <div className="pt-1 border-t border-border-subtle">
-                                <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                                    <UserCheck className="w-3 h-3 text-primary" /> Asesor UGD Asignado
-                                </span>
-                                <span className="font-semibold text-foreground">{repName}</span>
-                                <span className="text-[11px] text-muted-foreground block">{repTitle}</span>
-                            </div>
-
-                            <div className="pt-1 border-t border-border-subtle">
-                                <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                                    <MapPin className="w-3 h-3 text-primary" /> Ubicación
-                                </span>
-                                <span className="text-foreground">{repLocation}</span>
-                            </div>
-
-                            <div className="pt-1 border-t border-border-subtle">
-                                <span className="text-[11px] font-medium text-muted-foreground block">Motivo Inicial de la Cita</span>
-                                <p className="font-medium text-foreground bg-surface-subtle p-2.5 rounded-xl border border-border mt-1">
-                                    {subject}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* COLUMNA DERECHA: REGISTRO Y EDICIÓN DE ACUERDOS / NOTAS */}
-                <div className="space-y-6 lg:col-span-2">
-                    <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-6 sm:p-7 shadow-xs space-y-5">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border-subtle gap-3">
-                            <div className="flex items-center gap-3">
-                                <div className="p-2.5 rounded-xl bg-accent text-accent-foreground border border-border-strong">
-                                    <FileSignature className="w-5 h-5 text-primary" />
-                                </div>
-                                <div>
-                                    <h2 className="text-base font-bold text-foreground">
-                                        Conclusiones y Acuerdos de la Cita
+                        {/* Conclusiones y Acuerdos */}
+                        <div className="space-y-4 flex-1 flex flex-col">
+                            <div className="flex items-center justify-between gap-3 flex-wrap">
+                                <div className="flex items-center gap-2">
+                                    <h2 className="text-sm sm:text-base font-bold text-foreground">
+                                        Conclusiones y Acuerdos
                                     </h2>
-                                    <p className="text-xs text-muted-foreground">
-                                        Registro oficial de lo tratado y acordado en la reunión presencial.
-                                    </p>
-                                </div>
-                            </div>
-
-                            {canEditNotes && !isEditingNotes && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setIsEditingNotes(true)}
-                                    className="rounded-xl border-border hover:bg-surface-hover text-xs font-semibold cursor-pointer shrink-0"
-                                >
-                                    <Edit3 className="w-3.5 h-3.5 mr-1.5 text-primary" />
-                                    <span>Editar Acuerdos</span>
-                                </Button>
-                            )}
-                        </div>
-
-                        {/* Estado: Edición de las Notas con Trazabilidad Automática */}
-                        {isEditingNotes && canEditNotes ? (
-                            <div className="space-y-4">
-                                <div className="space-y-1.5">
-                                    <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                                        <span>Detalles, Acuerdos y Compromisos Suscritos</span>
-                                        <span className="text-[10px] text-muted-foreground font-normal">
-                                            (Texto oficial para constancia institucional)
+                                    {hasSavedNotes && !isEditingNotes && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-success-bg text-success border border-success-border">
+                                            <CheckCircle2 className="w-3 h-3" />
+                                            Registrado
                                         </span>
-                                    </label>
-                                    <textarea
-                                        rows={8}
-                                        value={notes}
-                                        onChange={(e) => setNotes(e.target.value)}
-                                        placeholder="Ingrese detalladamente:&#10;1. Temas tratados y revisión de expediente doctoral.&#10;2. Documentación entregada o requerida.&#10;3. Acuerdos y plazos acordados con el doctorando.&#10;4. Próxima fecha o estado del trámite."
-                                        className="w-full rounded-2xl border border-border bg-surface-subtle/50 p-4 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y leading-relaxed font-sans shadow-2xs"
-                                    />
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="space-y-1.5">
-                                        <div className="flex items-center justify-between">
-                                            <label className="text-xs font-semibold text-foreground">
-                                                Responsable / Asesor que Atendió
-                                            </label>
-                                            <span className="text-[10px] text-muted-foreground font-medium">
-                                                (Automático por sesión)
-                                            </span>
-                                        </div>
-                                        <input
-                                            type="text"
-                                            disabled
-                                            value={currentUserFullName}
-                                            className="w-full rounded-xl border border-border bg-surface-subtle px-3.5 py-2 text-xs font-medium text-foreground cursor-not-allowed shadow-2xs"
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-semibold text-foreground">
-                                            Fecha y Hora de Registro
-                                        </label>
-                                        <input
-                                            type="text"
-                                            disabled
-                                            value={new Date().toLocaleString("es-EC")}
-                                            className="w-full rounded-xl border border-border bg-surface-subtle px-3.5 py-2 text-xs text-muted-foreground cursor-not-allowed"
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center justify-end gap-3 pt-3 border-t border-border-subtle">
-                                    {notes && (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            onClick={() => setIsEditingNotes(false)}
-                                            disabled={saving}
-                                            className="rounded-xl text-xs font-semibold cursor-pointer"
-                                        >
-                                            Cancelar
-                                        </Button>
                                     )}
-                                    <Button
-                                        type="button"
-                                        onClick={handleSaveNotes}
-                                        disabled={saving}
-                                        className="rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-xs px-5 shadow-xs cursor-pointer"
-                                    >
-                                        {saving ? (
-                                            <>
-                                                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                                                <span>Guardando...</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Save className="w-3.5 h-3.5 mr-1.5" />
-                                                <span>Guardar Acuerdos y Notas</span>
-                                            </>
-                                        )}
-                                    </Button>
-                                </div>
-                            </div>
-                        ) : notes ? (
-                            /* Estado: Visualización con Trazabilidad de Creación y Edición */
-                            <div className="space-y-4">
-                                <div className="rounded-2xl border border-border bg-card shadow-xs overflow-hidden">
-                                    {/* Cabecera del Acta */}
-                                    <div className="bg-surface-subtle/80 px-5 py-3.5 border-b border-border flex items-center justify-between flex-wrap gap-2">
-                                        <div className="flex items-center gap-2.5">
-                                            <span className="w-2 h-2 rounded-full bg-primary" />
-                                            <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                                                Acta de Acuerdos y Resoluciones
-                                            </span>
-                                        </div>
-                                        {attendedAtStr && (
-                                            <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
-                                                <Clock className="w-3.5 h-3.5 text-primary" />
-                                                {new Date(attendedAtStr).toLocaleString("es-EC", {
-                                                    day: "2-digit",
-                                                    month: "short",
-                                                    year: "numeric",
-                                                    hour: "2-digit",
-                                                    minute: "2-digit",
-                                                })}
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    {/* Cuerpo del Acta con acento visual UCE */}
-                                    <div className="p-5 sm:p-6 bg-white dark:bg-card">
-                                        <div className="border-l-3 border-primary/80 pl-4 sm:pl-5 py-1">
-                                            <div className="text-[13px] text-foreground font-sans leading-relaxed whitespace-pre-wrap selection:bg-primary/15">
-                                                {notes}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Pie del Acta con trazabilidad completa */}
-                                    <div className="bg-surface-subtle/40 px-5 py-3 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-                                        <div className="space-y-1">
-                                            <div className="flex items-center gap-2 text-muted-foreground">
-                                                <UserCheck className="w-3.5 h-3.5 text-primary shrink-0" />
-                                                <span>
-                                                    Registrado por:{" "}
-                                                    <strong className="text-foreground font-semibold">
-                                                        {attendedBy || repName}
-                                                    </strong>
-                                                </span>
-                                            </div>
-                                            {notesUpdatedBy && (
-                                                <div className="flex items-center gap-2 text-muted-foreground text-[11px]">
-                                                    <History className="w-3.5 h-3.5 text-primary shrink-0" />
-                                                    <span>
-                                                        Última edición por:{" "}
-                                                        <strong className="text-foreground font-semibold">
-                                                            {notesUpdatedBy}
-                                                        </strong>
-                                                        {notesUpdatedAtStr && ` el ${new Date(notesUpdatedAtStr).toLocaleString("es-EC")}`}
-                                                    </span>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground shrink-0">
-                                            <Shield className="w-3.5 h-3.5 text-primary" />
-                                            <span>Unidad de Gestión de Doctorados · UCE</span>
-                                        </div>
-                                    </div>
                                 </div>
 
-                                {/* Banner Informativo Institucional */}
-                                <div className="rounded-xl border border-primary/15 bg-primary/5 p-3.5 flex items-start gap-3 text-xs text-foreground-soft">
-                                    <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                                    <p className="leading-relaxed">
-                                        Estos acuerdos forman parte del registro oficial del expediente doctoral del integrante y se incorporan automáticamente en la constancia para impresión oficial.
-                                    </p>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="p-8 sm:p-10 text-center rounded-2xl border border-dashed border-border bg-surface-subtle/40 space-y-3">
-                                <div className="w-12 h-12 rounded-2xl bg-accent text-accent-foreground border border-border-strong flex items-center justify-center mx-auto shadow-2xs">
-                                    <FileText className="w-6 h-6 text-primary" />
-                                </div>
-                                <h3 className="text-sm font-bold text-foreground">Aún no se han registrado acuerdos</h3>
-                                <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
-                                    Durante o al finalizar el turno presencial, el asesor UGD puede registrar los compromisos, documentación recibida o pendientes acordados con el doctorando.
-                                </p>
-                                {canEditNotes && (
-                                    <Button
+                                {canEditNotes && hasSavedNotes && !isEditingNotes && (
+                                    <button
                                         type="button"
                                         onClick={() => setIsEditingNotes(true)}
-                                        className="rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold cursor-pointer mt-2 px-4 shadow-xs"
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary-hover transition-colors cursor-pointer"
                                     >
-                                        <Edit3 className="w-3.5 h-3.5 mr-1.5" />
-                                        <span>Registrar Acuerdos Ahora</span>
-                                    </Button>
+                                        <Edit3 className="w-3.5 h-3.5" />
+                                        <span>Editar acuerdos</span>
+                                    </button>
                                 )}
                             </div>
-                        )}
-                    </div>
-                </div>
-            </div>
 
-            {/* DOCUMENTO OFICIAL A4 MODULAR PARA IMPRESIÓN (OCULTO EN PANTALLA) */}
+                            {isEditingNotes && canEditNotes ? (
+                                <div className="space-y-4 flex-1 flex flex-col">
+                                    <textarea
+                                        value={notes}
+                                        onChange={(e) => setNotes(e.target.value)}
+                                        rows={10}
+                                        placeholder={`Detalle los acuerdos y compromisos de la reunión:\n1. Temas tratados y revisión de expediente doctoral.\n2. Documentación entregada o requerida.\n3. Compromisos, plazos y próximo seguimiento.`}
+                                        className="w-full flex-1 min-h-[240px] rounded-xl bg-background/60 border border-input focus:border-primary focus:ring-2 focus:ring-ring/20 px-4 py-3.5 text-sm text-foreground placeholder:text-muted-subtle leading-relaxed outline-none transition-all resize-y"
+                                    />
+
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border-subtle">
+                                        <p className="text-xs text-muted-foreground">
+                                            Responsable de sesión:{" "}
+                                            <span className="font-semibold text-foreground">{currentUserFullName}</span>
+                                        </p>
+
+                                        <div className="flex items-center justify-end gap-2">
+                                            {initialNotes && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    disabled={saving}
+                                                    onClick={() => {
+                                                        setNotes(initialNotes);
+                                                        setIsEditingNotes(false);
+                                                    }}
+                                                    className="rounded-xl border-border text-xs font-medium cursor-pointer"
+                                                >
+                                                    Cancelar
+                                                </Button>
+                                            )}
+                                            <Button
+                                                type="button"
+                                                disabled={saving}
+                                                onClick={handleSaveNotes}
+                                                className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold px-4 cursor-pointer"
+                                            >
+                                                {saving ? (
+                                                    <>
+                                                        <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                                                        Guardando...
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Save className="w-3.5 h-3.5 mr-1.5" />
+                                                        Guardar Acuerdos
+                                                    </>
+                                                )}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : hasSavedNotes ? (
+                                <div className="space-y-5 flex-1 flex flex-col justify-between">
+                                    <div className="border-l-2 border-gold pl-4 sm:pl-5 py-1">
+                                        <p className="text-sm text-foreground leading-7 whitespace-pre-wrap">
+                                            {notes}
+                                        </p>
+                                    </div>
+
+                                    <div className="pt-4 border-t border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-muted-foreground">
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <UserCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                                            <span>
+                                                Atendido por <strong className="text-foreground">{attendedBy}</strong>
+                                                {attendedAtStr ? ` · ${formatDateTime(attendedAtStr)}` : ""}
+                                            </span>
+                                        </span>
+
+                                        {notesUpdatedBy && notesUpdatedAtStr && (
+                                            <span className="inline-flex items-center gap-1.5 text-[11px]">
+                                                <History className="w-3.5 h-3.5 text-muted-subtle shrink-0" />
+                                                <span>
+                                                    Editado por {notesUpdatedBy} · {formatDateTime(notesUpdatedAtStr)}
+                                                </span>
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="py-10 px-4 text-center space-y-3 border border-dashed border-border-strong rounded-xl bg-surface-subtle/40">
+                                    <FileText className="w-7 h-7 text-muted-subtle mx-auto" />
+                                    <div className="space-y-1">
+                                        <p className="text-sm font-semibold text-foreground">
+                                            Sin acuerdos registrados
+                                        </p>
+                                        <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                                            Registra los compromisos, documentación revisada y conclusiones de esta reunión para el expediente oficial.
+                                        </p>
+                                    </div>
+                                    {canEditNotes && (
+                                        <Button
+                                            type="button"
+                                            onClick={() => setIsEditingNotes(true)}
+                                            className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold px-4 cursor-pointer"
+                                        >
+                                            <Edit3 className="w-3.5 h-3.5 mr-1.5" />
+                                            Registrar Acuerdos
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* COLUMNA LATERAL DE METADATOS (4/12): LIMPIA Y ESCANEABLE */}
+                    <aside className="lg:col-span-4 bg-surface-subtle/35 p-5 sm:p-6 divide-y divide-border-subtle text-xs">
+                        {/* 1. Datos de Agenda */}
+                        <div className="pb-5 space-y-3">
+                            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-subtle">
+                                Agenda del Turno
+                            </h3>
+
+                            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+                                <div>
+                                    <dt className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                        <Calendar className="w-3 h-3 text-primary" /> Fecha
+                                    </dt>
+                                    <dd className="font-semibold text-foreground mt-0.5 font-mono">
+                                        {rawDate}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                        <Clock className="w-3 h-3 text-primary" /> Hora
+                                    </dt>
+                                    <dd className="font-semibold text-foreground mt-0.5 font-mono">
+                                        {rawTime} HS
+                                    </dd>
+                                </div>
+                                <div className="col-span-2">
+                                    <dt className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                        <UserCheck className="w-3 h-3 text-primary" /> Asesor UGD
+                                    </dt>
+                                    <dd className="font-semibold text-foreground mt-0.5">
+                                        {repName}
+                                        <span className="font-normal text-muted-foreground"> · {repTitle}</span>
+                                    </dd>
+                                </div>
+                                <div className="col-span-2">
+                                    <dt className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                        <MapPin className="w-3 h-3 text-primary" /> Sede
+                                    </dt>
+                                    <dd className="text-foreground-muted mt-0.5 leading-snug">
+                                        {repLocation}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </div>
+
+                        {/* 2. Solicitante Titular */}
+                        <div className="py-5 space-y-3">
+                            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-subtle">
+                                Doctorando Solicitante
+                            </h3>
+
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full bg-accent border border-gold-border text-gold-text font-bold text-xs flex items-center justify-center shrink-0">
+                                    {getInitials(studentName)}
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="text-sm font-bold text-foreground truncate">
+                                        {studentName}
+                                    </p>
+                                    <p className="text-[11px] text-muted-foreground truncate" title={studentEmail}>
+                                        {studentEmail}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <dl className="space-y-2 pt-1">
+                                <div className="flex items-center justify-between gap-2">
+                                    <dt className="text-muted-foreground inline-flex items-center gap-1">
+                                        <IdCard className="w-3 h-3 text-primary" /> Cédula
+                                    </dt>
+                                    <dd className="font-mono font-semibold text-foreground">{studentCedula}</dd>
+                                </div>
+                                <div className="flex items-start justify-between gap-3">
+                                    <dt className="text-muted-foreground shrink-0">Programa</dt>
+                                    <dd className="font-medium text-foreground text-right leading-snug">
+                                        {studentProgram}
+                                    </dd>
+                                </div>
+                                {studentFacultad && (
+                                    <div className="flex items-start justify-between gap-3">
+                                        <dt className="text-muted-foreground shrink-0">Facultad</dt>
+                                        <dd className="text-foreground-muted text-right leading-snug">
+                                            {studentFacultad}
+                                        </dd>
+                                    </div>
+                                )}
+                            </dl>
+                        </div>
+
+                        {/* 3. Acompañantes / Reunión Grupal */}
+                        <div className="pt-5 space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-subtle inline-flex items-center gap-1.5">
+                                    <Users className="w-3.5 h-3.5 text-info" />
+                                    <span>Acompañantes ({participants.length})</span>
+                                </h3>
+
+                                {canEditNotes && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setParticipantsSheetOpen(true)}
+                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary-hover transition-colors cursor-pointer"
+                                    >
+                                        <UserPlus className="w-3.5 h-3.5" />
+                                        <span>{participants.length > 0 ? "Gestionar" : "Agregar"}</span>
+                                    </button>
+                                )}
+                            </div>
+
+                            {participants.length === 0 ? (
+                                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                                    Turno individual. Agrega acompañantes si asistieron otros doctorandos para anexar estas notas a sus historiales.
+                                </p>
+                            ) : (
+                                <ul className="divide-y divide-border-subtle">
+                                    {participants.map((p) => (
+                                        <li
+                                            key={p.user_id}
+                                            className="py-2 first:pt-0 last:pb-0"
+                                        >
+                                            <p className="text-xs font-semibold text-foreground truncate">
+                                                {p.nombre}
+                                            </p>
+                                            <p className="text-[10px] text-muted-foreground truncate inline-flex items-center gap-1 max-w-full">
+                                                <Mail className="w-2.5 h-2.5 shrink-0" />
+                                                <span className="truncate">
+                                                    {p.cedula ? `${p.cedula} · ` : ""}
+                                                    {p.email || "Sin correo"}
+                                                </span>
+                                            </p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    </aside>
+                </div>
+            </section>
+
+            {/* PANEL LATERAL PARA BUSCAR Y REGISTRAR ACOMPAÑANTES */}
+            <ManageParticipantsSheet
+                isOpen={participantsSheetOpen}
+                onClose={() => setParticipantsSheetOpen(false)}
+                appointmentId={appointment.id}
+                titularUserId={titularUserId}
+                titularEmail={studentEmail}
+                titularCedula={studentCedula}
+                currentParticipants={participants}
+                onSaved={handleParticipantsSaved}
+            />
+
+            {/* DOCUMENTO OFICIAL A4 PARA IMPRESIÓN (OCULTO EN PANTALLA) */}
             <CitaDetallePDF
                 appointment={appointment}
                 user={user}
@@ -546,6 +582,7 @@ export function CitaDetalleFullscreenView({
                 notes={notes}
                 attendedBy={attendedBy}
                 attendedAtStr={attendedAtStr}
+                participants={participants}
             />
         </div>
     );

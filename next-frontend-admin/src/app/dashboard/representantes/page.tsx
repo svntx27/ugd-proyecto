@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { AppointmentService, Representative } from "@/services/appointment.service";
-import { AuthService } from "@/services/auth.service";
+import { AuthService, AdminUser } from "@/services/auth.service";
+import { RoleGuard } from "@/components/auth/RoleGuard";
 import { UserCheck, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -44,9 +45,24 @@ const ADMIN_ROLES = [
     },
 ];
 
+const isUnitWorkerRepresentative = (rep: Representative): boolean => {
+    const code = (rep.roleCode || "").toUpperCase();
+    return code !== "ESTUDIANTE" && code !== "DESARROLLADOR";
+};
+
+const sortUnitRepresentatives = (list: Representative[]): Representative[] => {
+    return [...list].sort((a, b) => {
+        const aIsDirector = (a.roleCode || "").toUpperCase() === "DIRECTOR" ? 0 : 1;
+        const bIsDirector = (b.roleCode || "").toUpperCase() === "DIRECTOR" ? 0 : 1;
+        if (aIsDirector !== bIsDirector) return aIsDirector - bIsDirector;
+        return a.id - b.id;
+    });
+};
+
 type ViewMode = "list" | "create" | "edit";
 
 export default function RepresentantesPage() {
+    const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
     const [representatives, setRepresentatives] = useState<Representative[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -76,7 +92,7 @@ export default function RepresentantesPage() {
         if (showLoading) setLoading(true);
         try {
             const data = await AppointmentService.listRepresentatives();
-            setRepresentatives(data);
+            setRepresentatives(sortUnitRepresentatives(data.filter(isUnitWorkerRepresentative)));
         } catch (error: unknown) {
             console.error("Error al cargar representantes UGD", error);
             toast.error("Error al obtener representantes UGD");
@@ -90,11 +106,12 @@ export default function RepresentantesPage() {
             AuthService.logout();
             return;
         }
+        setCurrentUser(AuthService.getCurrentUser());
         let isMounted = true;
         AppointmentService.listRepresentatives()
             .then((data) => {
                 if (isMounted) {
-                    setRepresentatives(data);
+                    setRepresentatives(sortUnitRepresentatives(data.filter(isUnitWorkerRepresentative)));
                     setLoading(false);
                 }
             })
@@ -124,7 +141,12 @@ export default function RepresentantesPage() {
         setUserIsActive(true);
     };
 
+    const canManageRepresentatives = ["DESARROLLADOR", "DIRECTOR"].includes(
+        currentUser?.role_code || ""
+    );
+
     const handleOpenCreate = () => {
+        if (!canManageRepresentatives) return;
         resetForm();
         setSelectedRep(null);
         setViewMode("create");
@@ -132,6 +154,7 @@ export default function RepresentantesPage() {
     };
 
     const handleOpenEdit = (rep: Representative) => {
+        if (!canManageRepresentatives) return;
         setSelectedRep(rep);
         setNombre(rep.nombre || rep.name || "");
         setEmail(rep.email || "");
@@ -155,6 +178,10 @@ export default function RepresentantesPage() {
     };
 
     const handleSaveCreate = async () => {
+        if (!canManageRepresentatives) {
+            toast.error("No tienes permisos para registrar representantes");
+            return;
+        }
         const trimmedNombre = nombre.trim();
         const trimmedEmail = email.trim().toLowerCase();
 
@@ -209,6 +236,10 @@ export default function RepresentantesPage() {
     };
 
     const handleSaveEdit = async () => {
+        if (!canManageRepresentatives) {
+            toast.error("No tienes permisos para editar representantes");
+            return;
+        }
         if (!selectedRep) return;
         const trimmedNombre = nombre.trim();
         const trimmedEmail = email.trim().toLowerCase();
@@ -261,6 +292,10 @@ export default function RepresentantesPage() {
     };
 
     const handleDelete = async () => {
+        if (!canManageRepresentatives) {
+            toast.error("No tienes permisos para eliminar representantes");
+            return;
+        }
         if (!deletingRep) return;
         setSubmitting(true);
         try {
@@ -282,9 +317,15 @@ export default function RepresentantesPage() {
             const repName = (rep.nombre || rep.name || "").toLowerCase();
             const repEmail = (rep.email || "").toLowerCase();
             const repTitle = (rep.title || "").toLowerCase();
+            const repRole = (rep.role || "").toLowerCase();
             const query = searchQuery.toLowerCase().trim();
 
-            const matchesQuery = !query || repName.includes(query) || repTitle.includes(query) || repEmail.includes(query);
+            const matchesQuery =
+                !query ||
+                repName.includes(query) ||
+                repTitle.includes(query) ||
+                repEmail.includes(query) ||
+                repRole.includes(query);
 
             const isRepActive = rep.estado === "activo" || rep.estado === "disponible";
             const matchesStatus =
@@ -314,102 +355,117 @@ export default function RepresentantesPage() {
         return name.slice(0, 2).toUpperCase();
     };
 
-    if (viewMode === "create" || viewMode === "edit") {
+    if (canManageRepresentatives && (viewMode === "create" || viewMode === "edit")) {
         return (
-            <RepresentanteFormView
-                isEdit={viewMode === "edit"}
-                selectedRep={selectedRep}
-                nombre={nombre}
-                onNombreChange={setNombre}
-                email={email}
-                onEmailChange={setEmail}
-                password={password}
-                onPasswordChange={setPassword}
-                confirmPassword={confirmPassword}
-                onConfirmPasswordChange={setConfirmPassword}
-                showPassword={showPassword}
-                onToggleShowPassword={() => setShowPassword(!showPassword)}
-                roleCode={roleCode}
-                onRoleCodeChange={setRoleCode}
-                title={title}
-                onTitleChange={setTitle}
-                ubicacion={ubicacion}
-                onUbicacionChange={setUbicacion}
-                estado={estado}
-                onEstadoChange={setEstado}
-                userIsActive={userIsActive}
-                onUserIsActiveChange={setUserIsActive}
-                submitting={submitting}
-                onBack={handleBackToList}
-                onSubmit={viewMode === "edit" ? handleSaveEdit : handleSaveCreate}
-                suggestedRoles={SUGGESTED_ROLES}
-                adminRoles={ADMIN_ROLES}
-            />
+            <RoleGuard
+                allowedRoles={["DESARROLLADOR", "DIRECTOR"]}
+                moduleName="Gestión de Representantes"
+            >
+                <RepresentanteFormView
+                    isEdit={viewMode === "edit"}
+                    selectedRep={selectedRep}
+                    nombre={nombre}
+                    onNombreChange={setNombre}
+                    email={email}
+                    onEmailChange={setEmail}
+                    password={password}
+                    onPasswordChange={setPassword}
+                    confirmPassword={confirmPassword}
+                    onConfirmPasswordChange={setConfirmPassword}
+                    showPassword={showPassword}
+                    onToggleShowPassword={() => setShowPassword(!showPassword)}
+                    roleCode={roleCode}
+                    onRoleCodeChange={setRoleCode}
+                    title={title}
+                    onTitleChange={setTitle}
+                    ubicacion={ubicacion}
+                    onUbicacionChange={setUbicacion}
+                    estado={estado}
+                    onEstadoChange={setEstado}
+                    userIsActive={userIsActive}
+                    onUserIsActiveChange={setUserIsActive}
+                    submitting={submitting}
+                    onBack={handleBackToList}
+                    onSubmit={viewMode === "edit" ? handleSaveEdit : handleSaveCreate}
+                    suggestedRoles={SUGGESTED_ROLES}
+                    adminRoles={ADMIN_ROLES}
+                />
+            </RoleGuard>
         );
     }
 
     return (
-        <div className="space-y-5 sm:space-y-6 pb-14 max-w-7xl mx-auto w-full px-2 sm:px-0">
-            {/* Header Banner */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-border shadow-xs">
-                <div className="flex items-center gap-3.5">
-                    <div className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-gold-light border border-gold-border text-gold shadow-2xs shrink-0">
-                        <UserCheck className="w-5 h-5 sm:w-6 sm:h-6 text-gold" />
+        <RoleGuard
+            allowedRoles={["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"]}
+            moduleName="Directorio de Representantes"
+        >
+            <div className="space-y-5 sm:space-y-6 pb-14 max-w-7xl mx-auto w-full px-2 sm:px-0">
+                {/* Header Banner */}
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-border shadow-xs">
+                    <div className="flex items-center gap-3.5">
+                        <div className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-gold-light border border-gold-border text-gold shadow-2xs shrink-0">
+                            <UserCheck className="w-5 h-5 sm:w-6 sm:h-6 text-gold" />
+                        </div>
+                        <div>
+                            <h1 className="text-lg sm:text-2xl font-bold text-foreground tracking-tight">
+                                Directorio de Representantes UGD
+                            </h1>
+                            <p className="text-muted-foreground text-xs sm:text-sm">
+                                Personal asignado a la atención presencial y supervisión doctoral.
+                            </p>
+                        </div>
                     </div>
-                    <div>
-                        <h1 className="text-lg sm:text-2xl font-bold text-foreground tracking-tight">
-                            Directorio de Representantes UGD
-                        </h1>
-                        <p className="text-muted-foreground text-xs sm:text-sm">
-                            Personal asignado a la atención presencial y supervisión doctoral.
-                        </p>
-                    </div>
+
+                    {canManageRepresentatives && (
+                        <Button
+                            onClick={handleOpenCreate}
+                            className="bg-primary hover:bg-primary-hover text-white font-medium rounded-xl flex items-center justify-center gap-2 shadow-xs px-4 py-2.5 text-xs sm:text-sm transition-all w-full sm:w-auto cursor-pointer"
+                        >
+                            <Plus className="w-4 h-4" /> Registrar Nuevo Representante
+                        </Button>
+                    )}
                 </div>
 
-                <Button
-                    onClick={handleOpenCreate}
-                    className="bg-primary hover:bg-primary-hover text-white font-medium rounded-xl flex items-center justify-center gap-2 shadow-xs px-4 py-2.5 text-xs sm:text-sm transition-all w-full sm:w-auto cursor-pointer"
-                >
-                    <Plus className="w-4 h-4" /> Registrar Nuevo Representante
-                </Button>
+                {/* Metric Summary Strip */}
+                <RepresentantesStats stats={stats} defaultUbicacion={DEFAULT_UBICACION} />
+
+                {/* Filter and Search Bar */}
+                <RepresentantesFilterBar
+                    searchQuery={searchQuery}
+                    onSearchChange={setSearchQuery}
+                    statusFilter={statusFilter}
+                    onStatusChange={setStatusFilter}
+                    totalCount={stats.total}
+                    activeCount={stats.active}
+                    inactiveCount={stats.inactive}
+                />
+
+                {/* Master Directory: Adaptive View */}
+                <RepresentantesTable
+                    loading={loading}
+                    representatives={representatives}
+                    filteredReps={filteredReps}
+                    searchQuery={searchQuery}
+                    canManage={canManageRepresentatives}
+                    onClearSearch={() => setSearchQuery("")}
+                    onOpenCreate={handleOpenCreate}
+                    onOpenEdit={handleOpenEdit}
+                    onDelete={setDeletingRep}
+                    getInitials={getInitials}
+                    defaultUbicacion={DEFAULT_UBICACION}
+                />
+
+                {/* Modal de Confirmación para Eliminar */}
+                {canManageRepresentatives && (
+                    <DeleteRepresentanteDialog
+                        isOpen={!!deletingRep}
+                        representative={deletingRep}
+                        onClose={() => setDeletingRep(null)}
+                        onConfirm={handleDelete}
+                        isSubmitting={submitting}
+                    />
+                )}
             </div>
-
-            {/* Metric Summary Strip */}
-            <RepresentantesStats stats={stats} defaultUbicacion={DEFAULT_UBICACION} />
-
-            {/* Filter and Search Bar */}
-            <RepresentantesFilterBar
-                searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
-                statusFilter={statusFilter}
-                onStatusChange={setStatusFilter}
-                totalCount={stats.total}
-                activeCount={stats.active}
-                inactiveCount={stats.inactive}
-            />
-
-            {/* Master Directory: Adaptive View */}
-            <RepresentantesTable
-                loading={loading}
-                representatives={representatives}
-                filteredReps={filteredReps}
-                searchQuery={searchQuery}
-                onClearSearch={() => setSearchQuery("")}
-                onOpenCreate={handleOpenCreate}
-                onOpenEdit={handleOpenEdit}
-                onDelete={setDeletingRep}
-                getInitials={getInitials}
-                defaultUbicacion={DEFAULT_UBICACION}
-            />
-
-            {/* Modal de Confirmación para Eliminar */}
-            <DeleteRepresentanteDialog
-                isOpen={!!deletingRep}
-                representative={deletingRep}
-                onClose={() => setDeletingRep(null)}
-                onConfirm={handleDelete}
-                isSubmitting={submitting}
-            />
-        </div>
+        </RoleGuard>
     );
 }

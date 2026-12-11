@@ -12,6 +12,7 @@ const PREFERRED_TABLE_ORDER = [
   "users",
   "representatives",
   "appointments",
+  "appointment_participants",
   "system_settings",
   "facultades",
   "carreras",

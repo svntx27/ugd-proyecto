@@ -29,6 +29,7 @@ interface MainCalendarProps {
     setExternalViewingAppointment?: React.Dispatch<React.SetStateAction<Appointment | null>>;
     isNewModalRequested?: boolean;
     setIsNewModalRequested?: React.Dispatch<React.SetStateAction<boolean>>;
+    onOpenFullscreen?: (app: Appointment) => void;
 }
 
 export function MainCalendar({
@@ -39,7 +40,8 @@ export function MainCalendar({
     externalViewingAppointment,
     setExternalViewingAppointment,
     isNewModalRequested,
-    setIsNewModalRequested
+    setIsNewModalRequested,
+    onOpenFullscreen,
 }: MainCalendarProps) {
     const [labs, setLabs] = useState<Representative[]>([]);
     const [reservations, setReservations] = useState<Appointment[]>([]);
@@ -580,6 +582,14 @@ export function MainCalendar({
                 appointment={viewReservation}
                 onDelete={handleDeleteReservation}
                 isDeleting={isDeletingReservation}
+                onOpenFullscreen={
+                    onOpenFullscreen
+                        ? (app) => {
+                              handleCloseViewModal();
+                              onOpenFullscreen(app);
+                          }
+                        : undefined
+                }
             />
         </div>
     );

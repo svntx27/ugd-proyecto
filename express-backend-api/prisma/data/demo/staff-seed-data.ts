@@ -118,16 +118,17 @@ export const rolePermissionAssignments: RolePermissionAssignment[] = [
   {
     roleCode: "ANALISTA_PROCESOS",
     permCodes: [
-      "USUARIOS_VER",
+      "USUARIOS_VER", "USUARIOS_CREAR", "USUARIOS_EDITAR",
       "PROCESOS_VER", "PROCESOS_CREAR", "PROCESOS_EDITAR", "PROCESOS_ELIMINAR",
-      "ESTUDIANTES_VER",
+      "ESTUDIANTES_VER", "ESTUDIANTES_CREAR", "ESTUDIANTES_EDITAR",
     ],
   },
   {
     roleCode: "ANALISTA_TECNICO",
     permCodes: [
-      "USUARIOS_VER",
+      "USUARIOS_VER", "USUARIOS_CREAR", "USUARIOS_EDITAR",
       "PROCESOS_VER", "PROCESOS_EDITAR",
+      "ESTUDIANTES_VER", "ESTUDIANTES_CREAR", "ESTUDIANTES_EDITAR",
       "TECNICO_ACCESO",
     ],
   },

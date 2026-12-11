@@ -205,7 +205,10 @@ export function UsuarioDetalleClient({ initialUser }: UsuarioDetalleClientProps 
 
     const canEditUsers =
         AuthService.hasPermission("USUARIOS_EDITAR") ||
-        ["DESARROLLADOR", "DIRECTOR"].includes(currentUser?.role_code || "");
+        AuthService.hasPermission("ESTUDIANTES_EDITAR") ||
+        ["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"].includes(
+            currentUser?.role_code || ""
+        );
 
     const copyToClipboard = (text: string, label: string) => {
         navigator.clipboard.writeText(text);
@@ -525,7 +528,7 @@ export function UsuarioDetalleClient({ initialUser }: UsuarioDetalleClientProps 
 
     if (loading) {
         return (
-            <RoleGuard allowedRoles={["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS"]} moduleName="Ficha de Usuario">
+            <RoleGuard allowedRoles={["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"]} moduleName="Ficha de Usuario">
                 <div className="animate-fade-in min-h-[65vh] w-full flex flex-col items-center justify-center p-6 text-center">
                     <div className="relative mb-6">
                         <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-xs">
@@ -549,7 +552,7 @@ export function UsuarioDetalleClient({ initialUser }: UsuarioDetalleClientProps 
 
     if (error || !user) {
         return (
-            <RoleGuard allowedRoles={["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS"]} moduleName="Ficha de Usuario">
+            <RoleGuard allowedRoles={["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"]} moduleName="Ficha de Usuario">
                 <div className="max-w-xl mx-auto my-12 bg-card border border-border rounded-3xl p-8 text-center space-y-4 shadow-sm">
                     <div className="w-12 h-12 rounded-2xl bg-destructive-bg text-destructive flex items-center justify-center mx-auto">
                         <AlertTriangle className="w-6 h-6" />
@@ -579,7 +582,7 @@ export function UsuarioDetalleClient({ initialUser }: UsuarioDetalleClientProps 
     const isDoctorando = !!user.demograficos || roleCode === "ESTUDIANTE" || user.userType === "Estudiante";
 
     return (
-        <RoleGuard allowedRoles={["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS"]} moduleName="Ficha de Usuario">
+        <RoleGuard allowedRoles={["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"]} moduleName="Ficha de Usuario">
             <div className={`animate-fade-in space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full px-2 sm:px-0 ${isEditing || activeViewingAppointment ? "pb-28 lg:pb-16" : "pb-20"}`}>
                 {/* A. MODO DETALLE Y ACUERDOS DE CITA EN PANTALLA COMPLETA */}
                 {activeViewingAppointment ? (
