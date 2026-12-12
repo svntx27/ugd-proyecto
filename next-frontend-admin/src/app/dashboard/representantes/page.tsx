@@ -399,18 +399,18 @@ export default function RepresentantesPage() {
             allowedRoles={["DESARROLLADOR", "DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO"]}
             moduleName="Directorio de Representantes"
         >
-            <div className="space-y-5 sm:space-y-6 pb-14 max-w-7xl mx-auto w-full px-2 sm:px-0">
-                {/* Header Banner */}
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-border shadow-xs">
-                    <div className="flex items-center gap-3.5">
-                        <div className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-gold-light border border-gold-border text-gold shadow-2xs shrink-0">
-                            <UserCheck className="w-5 h-5 sm:w-6 sm:h-6 text-gold" />
+            <div className="space-y-5 pb-14 max-w-7xl mx-auto w-full px-2 sm:px-0">
+                {/* Cabecera limpia directamente sobre el fondo del dashboard */}
+                <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pt-1">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2.5 rounded-xl bg-gold-light border border-gold-border text-gold shrink-0">
+                            <UserCheck className="w-5 h-5 text-gold" />
                         </div>
                         <div>
-                            <h1 className="text-lg sm:text-2xl font-bold text-foreground tracking-tight">
+                            <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                                 Directorio de Representantes UGD
                             </h1>
-                            <p className="text-muted-foreground text-xs sm:text-sm">
+                            <p className="text-muted-foreground text-xs sm:text-sm mt-0.5">
                                 Personal asignado a la atención presencial y supervisión doctoral.
                             </p>
                         </div>
@@ -419,41 +419,41 @@ export default function RepresentantesPage() {
                     {canManageRepresentatives && (
                         <Button
                             onClick={handleOpenCreate}
-                            className="bg-primary hover:bg-primary-hover text-white font-medium rounded-xl flex items-center justify-center gap-2 shadow-xs px-4 py-2.5 text-xs sm:text-sm transition-all w-full sm:w-auto cursor-pointer"
+                            className="bg-primary hover:bg-primary-hover text-white font-semibold rounded-xl flex items-center justify-center gap-2 px-4 h-9 text-xs sm:text-sm transition-all w-full sm:w-auto cursor-pointer"
                         >
                             <Plus className="w-4 h-4" /> Registrar Nuevo Representante
                         </Button>
                     )}
+                </header>
+
+                {/* Contenedor Único: Métricas + Filtros + Tabla + Pie */}
+                <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                    <RepresentantesStats stats={stats} defaultUbicacion={DEFAULT_UBICACION} />
+
+                    <RepresentantesFilterBar
+                        searchQuery={searchQuery}
+                        onSearchChange={setSearchQuery}
+                        statusFilter={statusFilter}
+                        onStatusChange={setStatusFilter}
+                        totalCount={stats.total}
+                        activeCount={stats.active}
+                        inactiveCount={stats.inactive}
+                    />
+
+                    <RepresentantesTable
+                        loading={loading}
+                        representatives={representatives}
+                        filteredReps={filteredReps}
+                        searchQuery={searchQuery}
+                        canManage={canManageRepresentatives}
+                        onClearSearch={() => setSearchQuery("")}
+                        onOpenCreate={handleOpenCreate}
+                        onOpenEdit={handleOpenEdit}
+                        onDelete={setDeletingRep}
+                        getInitials={getInitials}
+                        defaultUbicacion={DEFAULT_UBICACION}
+                    />
                 </div>
-
-                {/* Metric Summary Strip */}
-                <RepresentantesStats stats={stats} defaultUbicacion={DEFAULT_UBICACION} />
-
-                {/* Filter and Search Bar */}
-                <RepresentantesFilterBar
-                    searchQuery={searchQuery}
-                    onSearchChange={setSearchQuery}
-                    statusFilter={statusFilter}
-                    onStatusChange={setStatusFilter}
-                    totalCount={stats.total}
-                    activeCount={stats.active}
-                    inactiveCount={stats.inactive}
-                />
-
-                {/* Master Directory: Adaptive View */}
-                <RepresentantesTable
-                    loading={loading}
-                    representatives={representatives}
-                    filteredReps={filteredReps}
-                    searchQuery={searchQuery}
-                    canManage={canManageRepresentatives}
-                    onClearSearch={() => setSearchQuery("")}
-                    onOpenCreate={handleOpenCreate}
-                    onOpenEdit={handleOpenEdit}
-                    onDelete={setDeletingRep}
-                    getInitials={getInitials}
-                    defaultUbicacion={DEFAULT_UBICACION}
-                />
 
                 {/* Modal de Confirmación para Eliminar */}
                 {canManageRepresentatives && (

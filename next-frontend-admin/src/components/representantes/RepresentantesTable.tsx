@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Representative } from "@/services/appointment.service";
-import { getRoleMeta } from "@/lib/role-badge.helper";
+import { getRepresentativeRoleMeta } from "@/lib/role-badge.helper";
 
 export interface RepresentantesTableProps {
     loading: boolean;
@@ -44,7 +44,7 @@ export function RepresentantesTable({
 }: RepresentantesTableProps) {
     if (loading) {
         return (
-            <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-10 sm:p-12 text-center shadow-xs">
+            <div className="py-12 text-center bg-card">
                 <div className="inline-flex items-center gap-2.5 text-primary font-medium text-xs sm:text-sm">
                     <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
                     <span>Sincronizando directorio administrativo UGD...</span>
@@ -55,9 +55,9 @@ export function RepresentantesTable({
 
     if (filteredReps.length === 0) {
         return (
-            <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-10 sm:p-12 text-center shadow-xs space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-surface-hover text-muted-foreground flex items-center justify-center mx-auto">
-                    <UserCheck className="w-6 h-6" />
+            <div className="py-12 px-6 text-center bg-card space-y-3">
+                <div className="w-11 h-11 rounded-xl bg-surface-subtle text-muted-foreground flex items-center justify-center mx-auto">
+                    <UserCheck className="w-5 h-5" />
                 </div>
                 <h3 className="text-sm sm:text-base font-bold text-foreground">No se encontraron representantes</h3>
                 <p className="text-xs text-muted-foreground max-w-md mx-auto">
@@ -88,17 +88,17 @@ export function RepresentantesTable({
     }
 
     return (
-        <div className="bg-card rounded-2xl sm:rounded-3xl border border-border shadow-xs overflow-hidden">
+        <div className="bg-card">
             {/* Desktop Table View */}
             <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="border-b border-border bg-surface-subtle/70 text-[11px] font-bold text-foreground-muted uppercase tracking-wider">
-                            <th className="py-3.5 px-6">Representante y Cuenta</th>
-                            <th className="py-3.5 px-4">Cargo Institucional</th>
-                            <th className="py-3.5 px-4">Sede / Ubicación</th>
-                            <th className="py-3.5 px-4 text-center">Estado</th>
-                            {canManage && <th className="py-3.5 px-6 text-right">Acciones</th>}
+                        <tr className="border-b border-border bg-surface-subtle/70 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                            <th className="py-3 px-5">Representante y Cuenta</th>
+                            <th className="py-3 px-4">Cargo Institucional</th>
+                            <th className="py-3 px-4">Sede / Ubicación</th>
+                            <th className="py-3 px-4 text-center">Estado</th>
+                            {canManage && <th className="py-3 px-5 text-right">Acciones</th>}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle text-sm text-foreground">
@@ -108,33 +108,33 @@ export function RepresentantesTable({
                             const repTitle = rep.title || "Analista UGD";
                             const repLocation = rep.ubicacion || rep.location || defaultUbicacion;
                             const initials = getInitials(repName);
-                            const roleMeta = rep.roleCode ? getRoleMeta(rep.roleCode) : null;
+                            const roleMeta = getRepresentativeRoleMeta(rep);
 
                             return (
                                 <tr
                                     key={rep.id}
-                                    className="hover:bg-background/80 transition-colors group"
+                                    className="hover:bg-surface-subtle/50 transition-colors group"
                                 >
                                     {/* Columna 1: Identidad y Cuenta */}
-                                    <td className="py-3.5 px-6">
+                                    <td className="py-3.5 px-5">
                                         <div className="flex items-center gap-3">
-                                            <div className="w-10 h-10 rounded-xl bg-surface-subtle border border-border text-primary font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs group-hover:border-primary/40 transition-colors">
+                                            <div
+                                                className={`w-9 h-9 rounded-xl border font-bold text-xs flex items-center justify-center shrink-0 relative ${roleMeta.bgClass} ${roleMeta.borderClass} ${roleMeta.textClass}`}
+                                                title={roleMeta.label}
+                                            >
                                                 {initials}
+                                                <span className={`w-2 h-2 rounded-full absolute -bottom-0.5 -right-0.5 ring-1 ring-white ${roleMeta.dotClass}`} />
                                             </div>
                                             <div>
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-semibold text-foreground group-hover:text-primary transition-colors">
                                                         {repName}
                                                     </span>
-                                                    {(rep.role || roleMeta) && (
+                                                    {(rep.role || rep.roleCode) && (
                                                         <span
-                                                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
-                                                                roleMeta
-                                                                    ? `${roleMeta.bgClass} ${roleMeta.borderClass} ${roleMeta.textClass}`
-                                                                    : "bg-surface-subtle border-border text-foreground-soft"
-                                                            }`}
+                                                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${roleMeta.bgClass} ${roleMeta.borderClass} ${roleMeta.textClass}`}
                                                         >
-                                                            {roleMeta?.shortLabel || rep.role}
+                                                            {roleMeta.shortLabel || rep.role}
                                                         </span>
                                                     )}
                                                 </div>
@@ -239,16 +239,21 @@ export function RepresentantesTable({
                     const repTitle = rep.title || "Analista UGD";
                     const repLocation = rep.ubicacion || rep.location || defaultUbicacion;
                     const initials = getInitials(repName);
+                    const roleMeta = getRepresentativeRoleMeta(rep);
 
                     return (
                         <div
                             key={rep.id}
-                            className="p-4 sm:p-5 hover:bg-background/60 transition-colors space-y-3"
+                            className="p-4 sm:p-5 hover:bg-surface-subtle/50 transition-colors space-y-3"
                         >
                             <div className="flex items-start justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-10 h-10 rounded-xl bg-accent border border-border-strong text-accent-foreground font-bold text-xs sm:text-sm flex items-center justify-center shrink-0 shadow-2xs">
+                                    <div
+                                        className={`w-10 h-10 rounded-xl border font-bold text-xs sm:text-sm flex items-center justify-center shrink-0 relative ${roleMeta.bgClass} ${roleMeta.borderClass} ${roleMeta.textClass}`}
+                                        title={roleMeta.label}
+                                    >
                                         {initials}
+                                        <span className={`w-2 h-2 rounded-full absolute -bottom-0.5 -right-0.5 ring-1 ring-white ${roleMeta.dotClass}`} />
                                     </div>
                                     <div className="min-w-0">
                                         <h3 className="font-semibold text-sm sm:text-base text-foreground leading-snug truncate">
@@ -327,8 +332,8 @@ export function RepresentantesTable({
                 })}
             </div>
 
-            {/* Barra inferior */}
-            <div className="py-3 px-4 sm:px-6 bg-surface-subtle/50 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
+            {/* Barra inferior integrada */}
+            <div className="py-3 px-4 sm:px-5 bg-surface-subtle/40 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span>
                     Mostrando <strong className="text-foreground">{filteredReps.length}</strong> de{" "}
                     <strong className="text-foreground">{representatives.length}</strong> representantes

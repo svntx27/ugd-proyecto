@@ -71,7 +71,7 @@ export function RoleDashboardHeader({
     const ContextIcon = context.icon;
 
     return (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-6 border-b border-border">
+        <header className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
             <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2 text-xs text-foreground-muted flex-wrap">
                     <span className="capitalize font-medium text-foreground-soft">{currentDate}</span>
@@ -82,7 +82,7 @@ export function RoleDashboardHeader({
                     </span>
                 </div>
 
-                <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground tracking-tight">
+                <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                     {context.title}
                 </h1>
                 <p className="text-xs sm:text-sm text-foreground-muted max-w-2xl leading-relaxed">
@@ -91,7 +91,7 @@ export function RoleDashboardHeader({
             </div>
 
             {/* Badge de Estado del Sistema */}
-            <div className="flex items-center gap-2.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-card border border-border rounded-xl shrink-0 self-start sm:self-center shadow-2xs">
+            <div className="flex items-center gap-2.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-card border border-border rounded-xl shrink-0 self-start sm:self-center">
                 <span className="relative flex h-2 w-2">
                     <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isSystemOnline ? 'bg-success' : 'bg-warning'}`} />
                     <span className={`relative inline-flex rounded-full h-2 w-2 ${isSystemOnline ? 'bg-success-dot' : 'bg-warning-dot'}`} />
@@ -105,6 +105,6 @@ export function RoleDashboardHeader({
                     </span>
                 </div>
             </div>
-        </div>
+        </header>
     );
 }

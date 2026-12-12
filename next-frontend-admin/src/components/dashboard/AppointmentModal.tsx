@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Representative, CreateBookingRequest } from "@/services/appointment.service";
-import { CalendarPlus, Clock, UserCheck, FileText, Sparkles } from "lucide-react";
+import { CalendarPlus, Clock, UserCheck, FileText, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { CustomSelect, CustomSelectOption } from "@/components/ui/custom-select";
 import {
@@ -21,6 +21,15 @@ import {
     DEFAULT_START_HOUR,
     DEFAULT_SLOT_INTERVAL,
 } from "@/lib/schedule.helper";
+import {
+    AGENDA_MOTIVOS_POR_ROL,
+    MOTIVOS_POR_ROL,
+    OTRO_MOTIVO,
+    formatearMotivoCita,
+    parseMotivoCita,
+    rolDeRepresentante,
+} from "@/lib/motivos-cita";
+import { getRepresentativeRoleMeta } from "@/lib/role-badge.helper";
 
 interface AppointmentModalProps {
     isOpen: boolean;
@@ -32,14 +41,6 @@ interface AppointmentModalProps {
     timeSlots?: string[];
     slotInterval?: number;
 }
-
-const SUGGESTED_TOPICS = [
-    "Revisión de Avance Doctoral",
-    "Trámite de Titulación",
-    "Defensa de Propuesta",
-    "Comité Académico",
-    "Consultoría Metodológica"
-];
 
 export function AppointmentModal({
     isOpen,
@@ -58,17 +59,25 @@ export function AppointmentModal({
     const defaultInitialSlot = initialSlot || availableSlots[0] || DEFAULT_START_HOUR;
     const [representativeId, setRepresentativeId] = useState<string>("");
     const [selectedSlot, setSelectedSlot] = useState(defaultInitialSlot);
+    const [categoriaId, setCategoriaId] = useState("");
+    const [subcategoriaId, setSubcategoriaId] = useState("");
+    const [opcionFinal, setOpcionFinal] = useState("");
+    const [seleccionPlana, setSeleccionPlana] = useState("");
     const [materia, setMateria] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         if (isOpen) {
             setSelectedSlot(initialSlot || availableSlots[0] || DEFAULT_START_HOUR);
+            setCategoriaId("");
+            setSubcategoriaId("");
+            setOpcionFinal("");
+            setSeleccionPlana("");
             setMateria("");
             setIsSubmitting(false);
-            if (representatives.length > 0 && !representativeId) {
-                setRepresentativeId(representatives[0].id.toString());
-            }
+            setRepresentativeId((prev) =>
+                prev || (representatives.length > 0 ? representatives[0].id.toString() : "")
+            );
         }
     }, [isOpen, initialSlot, representatives, availableSlots]);
 
@@ -85,13 +94,118 @@ export function AppointmentModal({
         return representatives.find(r => r.id.toString() === representativeId);
     }, [representatives, representativeId]);
 
-    const representativeOptions: CustomSelectOption[] = useMemo(() => {
-        return representatives.map((rep) => ({
-            value: rep.id.toString(),
-            label: rep.nombre,
-            sublabel: `${rep.title || 'Personal UGD'} • ${rep.ubicacion || 'Oficina UGD'}`,
-            dotClass: "bg-primary"
+    const repRol = useMemo(() => {
+        return rolDeRepresentante(selectedRepresentative);
+    }, [selectedRepresentative]);
+
+    const categoriasCatalogo = useMemo(() => {
+        return AGENDA_MOTIVOS_POR_ROL[repRol];
+    }, [repRol]);
+
+    // Reiniciar selección de motivo al cambiar de representante o su rol
+    useEffect(() => {
+        setCategoriaId("");
+        setSubcategoriaId("");
+        setOpcionFinal("");
+        setSeleccionPlana("");
+        setMateria("");
+    }, [representativeId, repRol]);
+
+    const categoriaActiva = useMemo(() => {
+        return categoriasCatalogo?.find((c) => c.id === categoriaId);
+    }, [categoriasCatalogo, categoriaId]);
+
+    const subcategoriaActiva = useMemo(() => {
+        return categoriaActiva?.subcategorias.find((s) => s.id === subcategoriaId);
+    }, [categoriaActiva, subcategoriaId]);
+
+    const categoriaOptions: CustomSelectOption[] = useMemo(() => {
+        if (!categoriasCatalogo) return [];
+        return categoriasCatalogo.map((c) => ({
+            value: c.id,
+            label: c.nombre,
+            sublabel: c.tipo === "oficial" ? "Trámite oficial UGD" : "Consulta general / sistema",
+            dotClass: c.tipo === "oficial" ? "bg-primary" : "bg-muted-foreground",
         }));
+    }, [categoriasCatalogo]);
+
+    const subcategoriaOptions: CustomSelectOption[] = useMemo(() => {
+        if (!categoriaActiva) return [];
+        return categoriaActiva.subcategorias.map((s) => ({
+            value: s.id,
+            label: s.nombre,
+        }));
+    }, [categoriaActiva]);
+
+    const opcionFinalOptions: CustomSelectOption[] = useMemo(() => {
+        if (!subcategoriaActiva) return [];
+        return subcategoriaActiva.opciones.map((op) => ({
+            value: op,
+            label: op,
+        }));
+    }, [subcategoriaActiva]);
+
+    const opcionesPlanas: CustomSelectOption[] = useMemo(() => {
+        return [
+            ...MOTIVOS_POR_ROL[repRol].map((m) => ({ value: m, label: m })),
+            { value: OTRO_MOTIVO, label: OTRO_MOTIVO },
+        ];
+    }, [repRol]);
+
+    const handleCategoriaChange = (id: string) => {
+        setCategoriaId(id);
+        setOpcionFinal("");
+
+        const cat = categoriasCatalogo?.find((c) => c.id === id);
+        if (!cat) {
+            setSubcategoriaId("");
+            setMateria("");
+            return;
+        }
+
+        if (cat.subcategorias.length === 1) {
+            const unica = cat.subcategorias[0];
+            setSubcategoriaId(unica.id);
+            setMateria(formatearMotivoCita(cat, unica));
+            return;
+        }
+
+        setSubcategoriaId("");
+        setMateria("");
+    };
+
+    const handleSubcategoriaChange = (id: string) => {
+        setSubcategoriaId(id);
+        setOpcionFinal("");
+
+        const sub = categoriaActiva?.subcategorias.find((s) => s.id === id);
+        setMateria(formatearMotivoCita(categoriaActiva, sub));
+    };
+
+    const handleOpcionFinalChange = (valor: string) => {
+        setOpcionFinal(valor);
+        setMateria(formatearMotivoCita(categoriaActiva, subcategoriaActiva, valor));
+    };
+
+    const handlePlanoChange = (valor: string) => {
+        setSeleccionPlana(valor);
+        setMateria(valor);
+    };
+
+    const mostrarSubcategorias = Boolean(categoriaActiva && categoriaActiva.subcategorias.length > 1);
+    const mostrarOpcionesFinales = Boolean(subcategoriaActiva && subcategoriaActiva.opciones.length > 0);
+    const parsedMateriaPreview = useMemo(() => parseMotivoCita(materia), [materia]);
+
+    const representativeOptions: CustomSelectOption[] = useMemo(() => {
+        return representatives.map((rep) => {
+            const roleMeta = getRepresentativeRoleMeta(rep);
+            return {
+                value: rep.id.toString(),
+                label: rep.nombre,
+                sublabel: `${rep.title || roleMeta.label} • ${rep.ubicacion || 'Oficina UGD'}`,
+                dotClass: roleMeta.dotClass,
+            };
+        });
     }, [representatives]);
 
     const slotOptions: CustomSelectOption[] = useMemo(() => {
@@ -105,7 +219,7 @@ export function AppointmentModal({
         }
 
         if (!materia.trim()) {
-            toast.error("Por favor, indique el motivo o trámite de la cita.");
+            toast.error("Por favor, seleccione el motivo completo de la cita.");
             return;
         }
 
@@ -221,42 +335,91 @@ export function AppointmentModal({
                         </div>
                     </div>
 
-                    {/* Campo Motivo / Consulta con Tags Frecuentes */}
-                    <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
+                    {/* Selector Oficial de Motivo de la Cita / Trámite */}
+                    <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
                             <label className="text-xs font-semibold text-foreground-soft flex items-center gap-1.5">
                                 <FileText className="w-3.5 h-3.5 text-primary" />
-                                <span>Motivo de la Cita / Consulta</span>
+                                <span>Motivo de la Cita / Trámite</span>
                             </label>
-                            <span className="text-[10px] text-muted-subtle font-mono">
-                                {materia.length}/200
+                            <span className="text-[10px] font-semibold text-muted-foreground bg-surface-subtle border border-border px-2 py-0.5 rounded-md">
+                                {categoriasCatalogo ? "Catálogo oficial UGD" : "Listado de respaldo"}
                             </span>
                         </div>
-                        <textarea
-                            value={materia}
-                            onChange={(e) => setMateria(e.target.value)}
-                            maxLength={200}
-                            placeholder="Describa brevemente el motivo o trámite doctoral..."
-                            className="w-full bg-card border border-border rounded-xl p-3 text-xs sm:text-sm resize-none outline-none focus:border-primary-focus focus:ring-2 focus:ring-primary/15 placeholder:text-muted-subtle h-24 text-foreground transition-all shadow-2xs leading-relaxed"
-                        />
 
-                        {/* Plantillas Frecuentes */}
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1 mr-0.5">
-                                <Sparkles className="w-3 h-3 text-primary" />
-                                Sugerencias:
-                            </span>
-                            {SUGGESTED_TOPICS.map((tag) => (
-                                <button
-                                    key={tag}
-                                    type="button"
-                                    onClick={() => setMateria(tag)}
-                                    className="text-[10px] font-medium bg-surface-subtle hover:bg-surface-hover border border-border hover:border-border-strong text-foreground-soft hover:text-foreground px-2.5 py-1 rounded-lg transition-colors cursor-pointer active:scale-95 shadow-2xs"
-                                >
-                                    + {tag}
-                                </button>
-                            ))}
-                        </div>
+                        {categoriasCatalogo ? (
+                            <div className="space-y-3">
+                                <div className="space-y-1">
+                                    <span className="text-[11px] font-medium text-muted-foreground block">
+                                        Categoría
+                                    </span>
+                                    <CustomSelect
+                                        value={categoriaId}
+                                        onChange={handleCategoriaChange}
+                                        options={categoriaOptions}
+                                        placeholder="Seleccione la categoría del trámite..."
+                                    />
+                                </div>
+
+                                {mostrarSubcategorias && categoriaActiva && (
+                                    <div className="space-y-1">
+                                        <span className="text-[11px] font-medium text-muted-foreground block">
+                                            Tipo de trámite
+                                        </span>
+                                        <CustomSelect
+                                            value={subcategoriaId}
+                                            onChange={handleSubcategoriaChange}
+                                            options={subcategoriaOptions}
+                                            placeholder="Seleccione el tipo de trámite..."
+                                        />
+                                    </div>
+                                )}
+
+                                {mostrarOpcionesFinales && subcategoriaActiva && (
+                                    <div className="space-y-1">
+                                        <span className="text-[11px] font-medium text-muted-foreground block">
+                                            Detalle específico
+                                        </span>
+                                        <CustomSelect
+                                            value={opcionFinal}
+                                            onChange={handleOpcionFinalChange}
+                                            options={opcionFinalOptions}
+                                            placeholder="Seleccione el detalle específico..."
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <CustomSelect
+                                value={seleccionPlana}
+                                onChange={handlePlanoChange}
+                                options={opcionesPlanas}
+                                placeholder="Seleccione el motivo de la cita..."
+                            />
+                        )}
+
+                        {materia && (
+                            <div className="p-3 rounded-xl bg-surface-subtle border border-border space-y-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                                    <Tag className="w-3 h-3 text-primary" />
+                                    Motivo seleccionado
+                                </span>
+                                {parsedMateriaPreview.hasCategoria && parsedMateriaPreview.categoria ? (
+                                    <div className="space-y-1">
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-accent text-accent-foreground border border-border-strong">
+                                            {parsedMateriaPreview.categoria}
+                                        </span>
+                                        <p className="text-xs font-semibold text-foreground leading-snug">
+                                            {parsedMateriaPreview.detalle}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <p className="text-xs font-semibold text-foreground leading-snug">
+                                        {parsedMateriaPreview.detalle}
+                                    </p>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </SheetBody>
 

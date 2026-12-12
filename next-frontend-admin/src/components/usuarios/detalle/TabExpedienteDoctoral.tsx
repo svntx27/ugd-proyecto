@@ -119,39 +119,34 @@ export function TabExpedienteDoctoral({
                             </dl>
                         </div>
 
-                        {/* Observaciones Oficiales UGD */}
+                        {/* Observaciones Oficiales UGD (lista plana con divisores suaves) */}
                         {exp.observaciones && parseObservacionesList(exp.observaciones).length > 0 && (
-                            <div className="bg-surface-subtle border border-border-strong rounded-2xl p-4 sm:p-5 space-y-3">
-                                <div className="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-border">
-                                    <span className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-2">
-                                        <FileText className="w-4 h-4 text-primary" />
+                            <div className="pt-5 border-t border-border space-y-2">
+                                <div className="flex items-center justify-between flex-wrap gap-2">
+                                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                                        <FileText className="w-3.5 h-3.5 text-primary" />
                                         Observaciones Oficiales de la UGD
                                     </span>
-                                    <span className="text-[11px] font-semibold text-foreground-muted bg-card px-2.5 py-0.5 rounded-full border border-border">
+                                    <span className="text-[11px] font-mono text-muted-subtle">
                                         {parseObservacionesList(exp.observaciones).length === 1
-                                            ? "1 observación registrada"
-                                            : `${parseObservacionesList(exp.observaciones).length} observaciones registradas`}
+                                            ? "1 registrada"
+                                            : `${parseObservacionesList(exp.observaciones).length} registradas`}
                                     </span>
                                 </div>
 
-                                <div className="space-y-2">
+                                <ul className="divide-y divide-border">
                                     {parseObservacionesList(exp.observaciones).map((obsItem, obsIdx) => (
-                                        <div
-                                            key={obsIdx}
-                                            className="bg-card border border-border rounded-xl p-3.5 space-y-1 shadow-2xs"
-                                        >
-                                            <div className="flex items-center justify-between text-[11px] font-bold text-foreground-muted">
-                                                <span className="flex items-center gap-1.5">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                                                    Nota #{obsIdx + 1}
-                                                </span>
-                                            </div>
+                                        <li key={obsIdx} className="py-3 first:pt-2 last:pb-0 space-y-1">
+                                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                                                Nota #{obsIdx + 1}
+                                            </span>
                                             <p className="text-xs sm:text-sm text-foreground leading-relaxed font-normal">
                                                 {obsItem}
                                             </p>
-                                        </div>
+                                        </li>
                                     ))}
-                                </div>
+                                </ul>
                             </div>
                         )}
 

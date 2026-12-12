@@ -27,7 +27,7 @@ export function QuickAccessCardsGrid({ cards, userRole }: QuickAccessCardsGridPr
         <div
             className={`grid grid-cols-1 sm:grid-cols-2 ${
                 visibleCards.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"
-            } gap-5`}
+            } divide-y sm:divide-y-0 sm:divide-x divide-border`}
         >
             {visibleCards.map((card) => {
                 const Icon = card.icon;
@@ -35,23 +35,21 @@ export function QuickAccessCardsGrid({ cards, userRole }: QuickAccessCardsGridPr
                     <Link
                         key={card.href}
                         href={card.href}
-                        className="bg-card p-5 rounded-2xl border border-border shadow-2xs flex flex-col justify-between group hover:border-border-strong hover:shadow-md transition-all text-left block hover:-translate-y-0.5"
+                        className="px-5 py-4 hover:bg-surface-subtle/60 transition-colors flex flex-col justify-between gap-2.5 group text-left"
                     >
-                        <div className="flex items-center justify-between mb-4 w-full">
+                        <div className="flex items-center justify-between w-full">
                             <div
-                                className={`p-3 rounded-xl border ${card.iconColor} transition-transform group-hover:scale-105`}
+                                className={`p-2 rounded-lg border ${card.iconColor} transition-transform group-hover:scale-105`}
                             >
-                                <Icon className="w-5 h-5" />
+                                <Icon className="w-4 h-4" />
                             </div>
-                            <div className="w-7 h-7 rounded-full bg-surface-subtle flex items-center justify-center text-muted-foreground group-hover:text-foreground group-hover:bg-accent transition-colors">
-                                <ArrowRight className="w-3.5 h-3.5" />
-                            </div>
+                            <ArrowRight className="w-3.5 h-3.5 text-muted-subtle group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                         </div>
                         <div>
-                            <h3 className="text-base font-bold text-foreground mb-1 group-hover:text-role-dev transition-colors">
+                            <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
                                 {card.title}
                             </h3>
-                            <p className="text-xs font-normal text-muted-foreground line-clamp-2">
+                            <p className="text-xs font-normal text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
                                 {card.description}
                             </p>
                         </div>

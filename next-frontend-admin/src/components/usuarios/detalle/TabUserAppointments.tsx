@@ -17,6 +17,7 @@ import {
 import { UserDetail, UserAppointment } from "@/services/user.service";
 import { getRoleMeta } from "@/lib/role-badge.helper";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
+import { parseMotivoCita } from "@/lib/motivos-cita";
 import { CompactPagination } from "@/components/ui/compact-pagination";
 import { FilterSelectDropdown, FilterOption } from "@/components/common/FilterSelectDropdown";
 
@@ -109,32 +110,28 @@ export function TabUserAppointments({
     };
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-0">
             {/* Columna Izquierda: Citas Presenciales con Filtros y Paginación */}
-            <div className="space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
-                    <div className="flex items-center gap-2.5">
-                        <div className="p-2 rounded-xl bg-accent text-accent-foreground border border-border-strong">
-                            <CalendarCheck className="w-5 h-5 text-primary" />
-                        </div>
-                        <div>
-                            <h2 className="text-base font-bold text-foreground">Citas Presenciales</h2>
-                            <p className="text-xs text-muted-foreground">Historial y seguimiento de turnos presenciales</p>
-                        </div>
+            <div className="space-y-4 lg:pr-6">
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        <CalendarCheck className="w-4 h-4 text-primary shrink-0" />
+                        <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                            Citas Presenciales
+                        </h2>
                     </div>
 
                     {totalAppointments > 0 && (
-                        <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-surface-subtle text-foreground-soft border border-border">
+                        <span className="text-[11px] font-mono text-muted-subtle">
                             {totalAppointments} {totalAppointments === 1 ? "cita" : "citas"}
                         </span>
                     )}
                 </div>
 
                 {totalAppointments > 0 ? (
-                    <div className="space-y-3.5">
-                        {/* Barra de Filtros Compacta Reutilizable */}
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                            {/* Buscador por fecha, motivo o acuerdos */}
+                    <div className="space-y-3">
+                        {/* Barra de Filtros Compacta */}
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                             <div className="relative flex-1">
                                 <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 <input
@@ -145,7 +142,7 @@ export function TabUserAppointments({
                                         setCurrentPage(1);
                                     }}
                                     placeholder="Buscar por fecha, motivo o acuerdos..."
-                                    className="w-full pl-8 pr-7 py-2 text-xs bg-surface-subtle hover:bg-card focus:bg-card rounded-xl border border-border focus:border-primary focus:outline-none transition-colors shadow-2xs placeholder:text-muted-foreground text-foreground"
+                                    className="w-full h-9 pl-8 pr-7 text-xs bg-surface-subtle/60 focus:bg-card rounded-xl border border-border focus:border-primary focus:outline-none transition-colors placeholder:text-muted-foreground text-foreground"
                                 />
                                 {searchQuery && (
                                     <button
@@ -162,7 +159,6 @@ export function TabUserAppointments({
                                 )}
                             </div>
 
-                            {/* Dropdown reutilizable de Asesor UGD */}
                             {repOptions.length > 1 && (
                                 <FilterSelectDropdown
                                     title="Filtrar por Asesor"
@@ -183,7 +179,6 @@ export function TabUserAppointments({
                             )}
                         </div>
 
-                        {/* Mensaje de conteo o filtros activos */}
                         {hasActiveFilters && (
                             <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
                                 <span>
@@ -200,88 +195,107 @@ export function TabUserAppointments({
                             </div>
                         )}
 
-                        {/* Lista de citas */}
+                        {/* Lista plana de citas */}
                         {totalFiltered > 0 ? (
-                            <div className="space-y-2.5">
-                                {paginatedList.map((a: UserAppointment) => {
-                                    const statusMeta = getAppointmentStatusMeta(a.status);
+                            <div className="space-y-3">
+                                <div className="divide-y divide-border-subtle border-y border-border">
+                                    {paginatedList.map((a: UserAppointment) => {
+                                        const statusMeta = getAppointmentStatusMeta(a.status);
+                                        const motivo = parseMotivoCita(a.subject);
 
-                                    return (
-                                        <div
-                                            key={a.id}
-                                            className="p-3.5 bg-surface-subtle hover:bg-card transition-colors rounded-xl border border-border text-xs space-y-2 shadow-2xs"
-                                        >
-                                            <div className="flex items-center justify-between">
-                                                <span className="font-bold text-foreground flex items-center gap-1.5">
-                                                    <Calendar className="w-3.5 h-3.5 text-primary" />
-                                                    {a.date} ({a.startTime})
-                                                </span>
-                                                <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                                                    {a.participationRole === "ACOMPANANTE" ? (
-                                                        <span
-                                                            title={a.titularName ? `Solicitante titular: ${a.titularName}` : "Participación en reunión grupal"}
-                                                            className="inline-flex items-center gap-1 text-[10px] font-semibold bg-info-bg text-info border border-info-border px-2 py-0.5 rounded-md"
-                                                        >
-                                                            <Users className="w-3 h-3" />
-                                                            <span>Reunión grupal</span>
-                                                        </span>
-                                                    ) : a.participants && a.participants.length > 0 ? (
-                                                        <span
-                                                            title={`Acompañantes: ${a.participants.map((p) => p.nombre).join(", ")}`}
-                                                            className="inline-flex items-center gap-1 text-[10px] font-semibold bg-info-bg text-info border border-info-border px-2 py-0.5 rounded-md"
-                                                        >
-                                                            <Users className="w-3 h-3" />
-                                                            <span>Grupal (+{a.participants.length})</span>
-                                                        </span>
-                                                    ) : null}
-
-                                                    {/* Indicador sutil de Acuerdos sin abuso de píldoras */}
-                                                    {a.notes && (
-                                                        <span
-                                                            title="Esta cita cuenta con acuerdos y notas registradas"
-                                                            className="inline-flex items-center gap-1 text-[10px] font-medium text-foreground-soft bg-surface-hover px-2 py-0.5 rounded-md border border-border"
-                                                        >
-                                                            <FileText className="w-3 h-3 text-primary" />
-                                                            <span>Con acuerdos</span>
-                                                        </span>
-                                                    )}
-
-                                                    {/* Badge de estado con tokens institucionales de globals.css */}
-                                                    <span
-                                                        className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md border ${statusMeta.badgeClass}`}
-                                                    >
-                                                        <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
-                                                        <span>{statusMeta.label}</span>
+                                        return (
+                                            <div
+                                                key={a.id}
+                                                className="py-3 px-2 -mx-2 rounded-lg hover:bg-surface-subtle/50 transition-colors text-xs space-y-1.5"
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="font-mono font-bold text-foreground flex items-center gap-1.5">
+                                                        <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
+                                                        {a.date} ({a.startTime})
                                                     </span>
-                                                </div>
-                                            </div>
+                                                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                                        {a.participationRole === "ACOMPANANTE" ? (
+                                                            <span
+                                                                title={a.titularName ? `Solicitante titular: ${a.titularName}` : "Participación en reunión grupal"}
+                                                                className="inline-flex items-center gap-1 text-[10px] font-semibold bg-info-bg text-info border border-info-border px-1.5 py-0.5 rounded-md"
+                                                            >
+                                                                <Users className="w-3 h-3" />
+                                                                <span>Grupal</span>
+                                                            </span>
+                                                        ) : a.participants && a.participants.length > 0 ? (
+                                                            <span
+                                                                title={`Acompañantes: ${a.participants.map((p) => p.nombre).join(", ")}`}
+                                                                className="inline-flex items-center gap-1 text-[10px] font-semibold bg-info-bg text-info border border-info-border px-1.5 py-0.5 rounded-md"
+                                                            >
+                                                                <Users className="w-3 h-3" />
+                                                                <span>+{a.participants.length}</span>
+                                                            </span>
+                                                        ) : null}
 
-                                            <div className="space-y-0.5">
-                                                <p className="text-foreground-muted truncate">Motivo: {a.subject}</p>
-                                                <p className="text-[11px] text-muted-foreground">Asesor: {a.representative}</p>
+                                                        {a.notes && (
+                                                            <span
+                                                                title="Esta cita cuenta con acuerdos y notas registradas"
+                                                                className="inline-flex items-center gap-1 text-[10px] font-medium text-foreground-soft bg-surface-subtle px-1.5 py-0.5 rounded-md border border-border"
+                                                            >
+                                                                <FileText className="w-3 h-3 text-primary" />
+                                                                <span>Con acuerdos</span>
+                                                            </span>
+                                                        )}
+
+                                                        <span
+                                                            className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusMeta.badgeClass}`}
+                                                        >
+                                                            <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                                                            <span>{statusMeta.label}</span>
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                <div className="space-y-0.5">
+                                                    {motivo.hasCategoria && motivo.categoria ? (
+                                                        <div className="space-y-0.5" title={a.subject}>
+                                                            <span className="inline-block max-w-full truncate px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-accent text-accent-foreground border border-border-strong">
+                                                                {motivo.categoria}
+                                                            </span>
+                                                            <p className="text-foreground font-medium line-clamp-2 leading-snug">
+                                                                {motivo.detalle}
+                                                            </p>
+                                                        </div>
+                                                    ) : (
+                                                        <p className="text-foreground-soft font-medium truncate" title={a.subject}>
+                                                            {motivo.detalle || a.subject}
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                <div className="flex items-center justify-between gap-2 pt-0.5">
+                                                    <div className="min-w-0 flex items-center gap-2 text-[11px] text-muted-foreground">
+                                                        <span className="truncate">Asesor: {a.representative}</span>
+                                                        <span className="text-border-strong">·</span>
+                                                        <span className="font-mono text-[10px] shrink-0">#{a.id}</span>
+                                                    </div>
+
+                                                    {onSelectAppointment && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => onSelectAppointment(a)}
+                                                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer shrink-0"
+                                                        >
+                                                            <FileText className="w-3 h-3" />
+                                                            <span>Ver detalles</span>
+                                                        </button>
+                                                    )}
+                                                </div>
+
                                                 {a.participationRole === "ACOMPANANTE" && a.titularName && (
                                                     <p className="text-[11px] text-info">
                                                         Titular del turno: {a.titularName}
                                                     </p>
                                                 )}
                                             </div>
-
-                                            {onSelectAppointment && (
-                                                <div className="pt-2 border-t border-border/50 flex items-center justify-between">
-                                                    <span className="text-[10px] text-muted-foreground font-mono">Turno #{a.id}</span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => onSelectAppointment(a)}
-                                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-[11px] font-semibold transition-colors cursor-pointer"
-                                                    >
-                                                        <FileText className="w-3.5 h-3.5" />
-                                                        <span>Ver detalles</span>
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
+                                        );
+                                    })}
+                                </div>
 
                                 <CompactPagination
                                     currentPage={safePage}
@@ -292,7 +306,7 @@ export function TabUserAppointments({
                                 />
                             </div>
                         ) : (
-                            <div className="p-8 text-center rounded-2xl border border-dashed border-border bg-surface-subtle/50 text-xs text-muted-foreground space-y-2">
+                            <div className="py-8 text-center text-xs text-muted-foreground space-y-2">
                                 <p>No se encontraron citas que coincidan con los filtros aplicados.</p>
                                 <button
                                     type="button"
@@ -306,26 +320,23 @@ export function TabUserAppointments({
                         )}
                     </div>
                 ) : (
-                    <div className="p-8 text-center rounded-2xl border border-dashed border-border bg-surface-subtle/50 text-xs text-muted-foreground">
+                    <p className="py-6 text-xs text-muted-foreground italic">
                         Este usuario no registra citas ni turnos presenciales agendados.
-                    </div>
+                    </p>
                 )}
             </div>
 
-            {/* Columna Derecha: Seguridad y Privilegios RBAC */}
-            <div className="space-y-4">
-                <div className="flex items-center gap-2.5 pb-3 border-b border-border-subtle">
-                    <div className="p-2 rounded-xl bg-accent text-accent-foreground border border-border-strong">
-                        <ShieldCheck className="w-5 h-5 text-primary" />
-                    </div>
-                    <div>
-                        <h2 className="text-base font-bold text-foreground">Seguridad y Privilegios</h2>
-                        <p className="text-xs text-muted-foreground">Modelo RBAC y auditoría de cuenta</p>
-                    </div>
+            {/* Columna Derecha: Seguridad y Privilegios RBAC (secciones planas con divide-y) */}
+            <div className="space-y-4 pt-6 lg:pt-0 border-t lg:border-t-0 lg:border-l border-border lg:pl-6">
+                <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        Seguridad y Privilegios
+                    </h2>
                 </div>
 
-                <div className="space-y-4 text-xs">
-                    <div className="p-4 bg-surface-subtle rounded-xl border border-border space-y-1">
+                <div className="divide-y divide-border text-xs">
+                    <div className="pb-4 space-y-1.5">
                         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
                             Rol del Sistema
                         </span>
@@ -342,7 +353,7 @@ export function TabUserAppointments({
                         )}
                     </div>
 
-                    <div className="p-4 bg-surface-subtle rounded-xl border border-border space-y-2">
+                    <div className="py-4 space-y-2">
                         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
                             Permisos Activos ({user.permissionsDetailed?.length || (user.permissions?.length ?? 0)})
                         </span>
@@ -357,7 +368,7 @@ export function TabUserAppointments({
                                     <span
                                         key={p.code}
                                         title={p.description || p.name}
-                                        className="inline-flex items-center text-[10px] font-mono text-foreground-soft bg-card px-2 py-0.5 rounded border border-border"
+                                        className="inline-flex items-center text-[10px] font-mono text-foreground-soft bg-surface-subtle px-2 py-0.5 rounded border border-border"
                                     >
                                         {p.code}
                                     </span>
@@ -366,7 +377,7 @@ export function TabUserAppointments({
                                 user.permissions.map((code: string) => (
                                     <span
                                         key={code}
-                                        className="inline-flex items-center text-[10px] font-mono text-foreground-soft bg-card px-2 py-0.5 rounded border border-border"
+                                        className="inline-flex items-center text-[10px] font-mono text-foreground-soft bg-surface-subtle px-2 py-0.5 rounded border border-border"
                                     >
                                         {code}
                                     </span>
@@ -377,7 +388,10 @@ export function TabUserAppointments({
                         </div>
                     </div>
 
-                    <div className="p-4 bg-surface-subtle rounded-xl border border-border space-y-1.5 text-xs text-foreground-muted">
+                    <div className="pt-4 space-y-2 text-xs text-foreground-muted">
+                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
+                            Auditoría de Cuenta
+                        </span>
                         <div className="flex justify-between">
                             <span>ID Interno:</span>
                             <span className="font-mono text-foreground">{String(user.id)}</span>

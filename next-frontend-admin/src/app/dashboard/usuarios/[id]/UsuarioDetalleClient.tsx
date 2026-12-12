@@ -13,7 +13,10 @@ import { GraduationCap, AlertTriangle, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
-import { UserDetailHeader } from "@/components/usuarios/detalle/UserDetailHeader";
+import {
+    UserDetailActionBar,
+    UserDetailIdentityBlock,
+} from "@/components/usuarios/detalle/UserDetailHeader";
 import { UserDetailTabsNav, UserDetailTabType } from "@/components/usuarios/detalle/UserDetailTabsNav";
 import { TabExpedienteDoctoral } from "@/components/usuarios/detalle/TabExpedienteDoctoral";
 import { TabDevengamiento } from "@/components/usuarios/detalle/TabDevengamiento";
@@ -70,7 +73,7 @@ export function UsuarioDetalleClient({ initialUser }: UsuarioDetalleClientProps 
     const [error, setError] = useState<string | null>(null);
     const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
     const [pdfSigner, setPdfSigner] = useState<ResolvedPdfSigner | null>(null);
-    const [activeTab, setActiveTab] = useState<UserDetailTabType>("expediente");
+    const [activeTab, setActiveTab] = useState<UserDetailTabType>("filiacion");
 
     // Modo de Pantalla Completa para Actualizar Datos (sin modales)
     const [isEditing, setIsEditing] = useState(false);
@@ -623,73 +626,81 @@ export function UsuarioDetalleClient({ initialUser }: UsuarioDetalleClientProps 
                 ) : (
                     /* B. MODO LECTURA / FICHA COMPLETA */
                     <>
-                        <UserDetailHeader
-                            user={user}
+                        <UserDetailActionBar
                             canEditUsers={canEditUsers}
                             isPre={isPre}
                             isActive={isActive}
                             roleCode={roleCode}
-                            fullName={fullName}
-                            initials={initials}
-                            formatDate={formatDate}
-                            copyToClipboard={copyToClipboard}
                             onBack={() => router.push("/dashboard/usuarios")}
                             onStartEditing={startEditing}
                             onPrint={handlePrint}
                             onOpenToggleModal={() => setShowToggleModal(true)}
                         />
 
-                        <UserDetailTabsNav
-                            activeTab={activeTab}
-                            onSelectTab={setActiveTab}
-                            isDoctorando={isDoctorando}
-                            user={user}
-                            totalUserAppointments={totalUserAppointments}
-                        />
+                        {/* Contenedor Único: Identidad + Pestañas + Contenido */}
+                        <div className="bg-card border border-border rounded-2xl">
+                            <UserDetailIdentityBlock
+                                user={user}
+                                isPre={isPre}
+                                isActive={isActive}
+                                roleCode={roleCode}
+                                fullName={fullName}
+                                initials={initials}
+                                formatDate={formatDate}
+                                copyToClipboard={copyToClipboard}
+                            />
 
-                        {/* Contenedor Unificado de Contenido por Categoría */}
-                        <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-5 sm:p-7 shadow-xs">
-                            {activeTab === "expediente" && (
-                                <TabExpedienteDoctoral
-                                    user={user}
-                                    formatDate={formatDate}
-                                    parseObservacionesList={parseObservacionesList}
-                                />
-                            )}
+                            <UserDetailTabsNav
+                                activeTab={activeTab}
+                                onSelectTab={setActiveTab}
+                                isDoctorando={isDoctorando}
+                                user={user}
+                                totalUserAppointments={totalUserAppointments}
+                            />
 
-                            {activeTab === "devengamiento" && (
-                                <TabDevengamiento
-                                    user={user}
-                                    formatDate={formatDate}
-                                    copyToClipboard={copyToClipboard}
-                                />
-                            )}
+                            <div className="p-5 sm:p-6">
+                                {activeTab === "filiacion" && (
+                                    <TabFiliacion
+                                        user={user}
+                                        isDoctorando={isDoctorando}
+                                        formatDate={formatDate}
+                                        copyToClipboard={copyToClipboard}
+                                    />
+                                )}
 
-                            {activeTab === "filiacion" && (
-                                <TabFiliacion
-                                    user={user}
-                                    isDoctorando={isDoctorando}
-                                    formatDate={formatDate}
-                                    copyToClipboard={copyToClipboard}
-                                />
-                            )}
+                                {activeTab === "devengamiento" && (
+                                    <TabDevengamiento
+                                        user={user}
+                                        formatDate={formatDate}
+                                        copyToClipboard={copyToClipboard}
+                                    />
+                                )}
 
-                            {activeTab === "citas" && (
-                                <TabUserAppointments
-                                    user={user}
-                                    userId={userId}
-                                    roleCode={roleCode}
-                                    totalUserAppointments={totalUserAppointments}
-                                    paginatedUserAppointments={paginatedUserAppointments}
-                                    safeAppointmentsPage={safeAppointmentsPage}
-                                    pageSize={USER_APPOINTMENTS_PAGE_SIZE}
-                                    onPageChange={(nextPage) =>
-                                        setAppointmentsPagination({ userId, page: nextPage })
-                                    }
-                                    formatDate={formatDate}
-                                    onSelectAppointment={setActiveViewingAppointment}
-                                />
-                            )}
+                                {activeTab === "expediente" && (
+                                    <TabExpedienteDoctoral
+                                        user={user}
+                                        formatDate={formatDate}
+                                        parseObservacionesList={parseObservacionesList}
+                                    />
+                                )}
+
+                                {activeTab === "citas" && (
+                                    <TabUserAppointments
+                                        user={user}
+                                        userId={userId}
+                                        roleCode={roleCode}
+                                        totalUserAppointments={totalUserAppointments}
+                                        paginatedUserAppointments={paginatedUserAppointments}
+                                        safeAppointmentsPage={safeAppointmentsPage}
+                                        pageSize={USER_APPOINTMENTS_PAGE_SIZE}
+                                        onPageChange={(nextPage) =>
+                                            setAppointmentsPagination({ userId, page: nextPage })
+                                        }
+                                        formatDate={formatDate}
+                                        onSelectAppointment={setActiveViewingAppointment}
+                                    />
+                                )}
+                            </div>
                         </div>
 
                         {/* Dialog Confirmar Cambio de Estado de Cuenta */}

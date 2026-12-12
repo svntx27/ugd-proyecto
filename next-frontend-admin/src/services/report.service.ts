@@ -2,6 +2,14 @@ import { api } from "./api";
 
 export type AccountStatus = "activo" | "inactivo" | "preregistrado";
 
+export interface DoctorandoReportAdenda {
+    numeroAdenda: number;
+    fechaInicio: string | null;
+    fechaFin: string | null;
+    meses: number | null;
+    tipoModificacion: string | null;
+}
+
 export interface DoctorandoReportRow {
     id: string;
     profileId: string;
@@ -12,6 +20,7 @@ export interface DoctorandoReportRow {
     apellidos: string;
     nombreCompleto: string;
     sexo: string | null;
+    fechaNacimiento: string | null;
     correoInstitucional: string;
     telefono: string | null;
     estadoCuenta: AccountStatus;
@@ -25,16 +34,30 @@ export interface DoctorandoReportRow {
     estadoExpediente: string | null;
     programaDoctoral: string | null;
     tituloAObtener: string | null;
+    tituloInvestigacion: string | null;
+    oficioRegistroProyecto: string | null;
+    fechaOficioRegistro: string | null;
     institucionDestino: string | null;
     paisDestino: string | null;
     convenio: string | null;
+    convenioFechaInicio: string | null;
+    convenioFechaFin: string | null;
     tipoFinanciamiento: string | null;
     tieneApoyoProyecto: boolean;
     tieneAlertaLegal: boolean;
     contratoInicio: string | null;
     contratoFin: string | null;
     contratoMeses: number | null;
+    observaciones: string | null;
+    historialInformes: string | null;
+    adendas: DoctorandoReportAdenda[];
     estadoDevengamiento: string | null;
+    devengamientoFechaInicio: string | null;
+    devengamientoTiempoTexto: string | null;
+    devengamientoFechaFinEstimada: string | null;
+    devengamientoOficioNotificacion: string | null;
+    devengamientoOficioActaTerminacion: string | null;
+    devengamientoOficioCierreProyecto: string | null;
     registroSenescyt: string | null;
     createdAt: string;
 }

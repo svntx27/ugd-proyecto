@@ -2,6 +2,18 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { toast } from "sonner";
+import {
+    Plus,
+    ChevronLeft,
+    ChevronRight,
+    RotateCw,
+    Clock,
+    CalendarDays,
+    Filter,
+    Sun,
+    Sunset,
+    CheckCircle2,
+} from "lucide-react";
 import { AppointmentService, Representative, Appointment, CreateBookingRequest } from "@/services/appointment.service";
 import { SettingsService } from "@/services/settings.service";
 import { AuthService } from "@/services/auth.service";
@@ -13,12 +25,12 @@ import {
     DEFAULT_END_HOUR,
     DEFAULT_SLOT_INTERVAL,
 } from "@/lib/schedule.helper";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { AppointmentModal } from "./AppointmentModal";
 import { ViewAppointmentModal } from "./ViewAppointmentModal";
-import { CalendarHeaderToolbar, RepFilterOption } from "@/components/calendar/CalendarHeaderToolbar";
-import { CalendarInfoBanner } from "@/components/calendar/CalendarInfoBanner";
 import { CalendarDayTimeline } from "@/components/calendar/CalendarDayTimeline";
 import { CalendarWeekGridView } from "@/components/calendar/CalendarWeekGridView";
+import { getRepresentativeRoleMeta } from "@/lib/role-badge.helper";
 
 interface MainCalendarProps {
     currentViewDate?: Date;
@@ -65,20 +77,27 @@ export function MainCalendar({
     const selectedRepId = externalRepId ?? internalRepId;
     const setSelectedRepId = setExternalRepId ?? setInternalRepId;
 
-    const [searchQuery, setSearchQuery] = useState("");
-    
     // Switch de vista propicio para agenda: 'day' (Agenda horaria) vs 'week' (Semana laboral L-V)
     const [viewMode, setViewMode] = useState<'day' | 'week'>('day');
+
+    const representativesById = useMemo(() => {
+        const map = new Map<string, Representative>();
+        labs.forEach((rep) => map.set(String(rep.id), rep));
+        return map;
+    }, [labs]);
 
     const repFilterOptions = useMemo(() => {
         return [
             { value: "all", label: "Todos los Representantes", dotClass: "bg-primary" },
-            ...labs.map((rep) => ({
-                value: String(rep.id),
-                label: rep.nombre,
-                sublabel: rep.title || "Personal UGD",
-                dotClass: "bg-primary",
-            })),
+            ...labs.map((rep) => {
+                const roleMeta = getRepresentativeRoleMeta(rep);
+                return {
+                    value: String(rep.id),
+                    label: rep.nombre,
+                    sublabel: rep.title || roleMeta.label,
+                    dotClass: roleMeta.dotClass,
+                };
+            }),
         ];
     }, [labs]);
 
@@ -271,22 +290,9 @@ export function MainCalendar({
                 if (repId !== selectedRepId) return false;
             }
 
-            // Filtro por búsqueda
-            if (searchQuery.trim()) {
-                const query = searchQuery.toLowerCase();
-                const repName = (r.representative_nombre || r.lab_nombre || '').toLowerCase();
-                const userName = (r.usuario_nombre || r.user_nombre || '').toLowerCase();
-                const materia = (r.materia || '').toLowerCase();
-                const hora = String(r.hora_inicio || '');
-
-                if (!repName.includes(query) && !userName.includes(query) && !materia.includes(query) && !hora.includes(query)) {
-                    return false;
-                }
-            }
-
             return true;
         });
-    }, [reservations, currentDayKey, selectedRepId, searchQuery]);
+    }, [reservations, currentDayKey, selectedRepId]);
 
     // Mapa de citas por franja horaria para el día seleccionado
     const slotAppointmentsMap = useMemo(() => {
@@ -447,21 +453,9 @@ export function MainCalendar({
                 if (repId !== selectedRepId) return false;
             }
 
-            if (searchQuery.trim()) {
-                const query = searchQuery.toLowerCase();
-                const repName = (r.representative_nombre || r.lab_nombre || '').toLowerCase();
-                const userName = (r.usuario_nombre || r.user_nombre || '').toLowerCase();
-                const materia = (r.materia || '').toLowerCase();
-                const hora = String(r.hora_inicio || '');
-
-                if (!repName.includes(query) && !userName.includes(query) && !materia.includes(query) && !hora.includes(query)) {
-                    return false;
-                }
-            }
-
             return true;
         }).sort((a, b) => String(a.hora_inicio || '').localeCompare(String(b.hora_inicio || '')));
-    }, [reservations, selectedRepId, searchQuery]);
+    }, [reservations, selectedRepId]);
 
     // Conteo total de citas en la semana visualizada
     const totalWeekAppointments = useMemo(() => {
@@ -478,50 +472,218 @@ export function MainCalendar({
         }).format(currentViewDate);
     }, [currentViewDate]);
 
-    return (
-        <div className="flex-1 w-full max-w-full bg-card rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 lg:p-7 flex flex-col border border-border shadow-xs overflow-hidden">
-            {/* 1. Header Toolbar Totalmente Responsivo */}
-            <CalendarHeaderToolbar
-                onNewAppointment={() => handleOpenModal(currentViewDate, "08:00")}
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
-                onToday={handleToday}
-                isToday={isToday}
-                onRefresh={handleManualRefresh}
-                isRefreshing={isRefreshing}
-                selectedRepId={selectedRepId}
-                onRepChange={(val) => setSelectedRepId(val)}
-                repFilterOptions={repFilterOptions}
-                onPrev={handlePrev}
-                onNext={handleNext}
-                displayDateLabel={
-                    viewMode === "week"
-                        ? compactWeekTitle
-                        : currentViewDate.toLocaleDateString("es-ES", { month: "short", day: "numeric" })
-                }
-            />
+    const activeAppointmentsCount = viewMode === "week" ? totalWeekAppointments : dayAppointments.length;
 
-            {/* 2. Banner de Información y Filtros Rápidos */}
-            <CalendarInfoBanner
-                viewMode={viewMode}
-                currentViewDate={currentViewDate}
-                isToday={isToday}
-                weekNumber={weekNumber}
-                formattedWeekTitle={formattedWeekTitle}
-                formattedDayTitle={formattedDayTitle}
-                totalWeekAppointments={totalWeekAppointments}
-                dayAppointmentsCount={dayAppointments.length}
-                showPastTodaySlots={showPastTodaySlots}
-                baseTimeSlotsCount={baseTimeSlots.length}
-                searchQuery={searchQuery}
-                onSearchQueryChange={setSearchQuery}
-                shiftFilter={shiftFilter}
-                onShiftFilterChange={setShiftFilter}
-                morningCount={morningCount}
-                afternoonCount={afternoonCount}
-                startHour={scheduleConfig.startHour}
-                endHour={scheduleConfig.endHour}
-            />
+    return (
+        <div className="flex-1 min-w-0 flex flex-col bg-card">
+            {/* 1. Cabecera Unificada Compacta (estilo Notion Calendar / Cal.com) */}
+            <div className="px-4 sm:px-5 py-3 border-b border-border flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    {/* Izquierda: Navegación < Hoy > + Título de Fecha/Semana + Conteo */}
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                        <div className="inline-flex items-center rounded-lg border border-border bg-card overflow-hidden shrink-0">
+                            <button
+                                type="button"
+                                onClick={handlePrev}
+                                className="p-1.5 hover:bg-surface-hover text-foreground-muted hover:text-foreground transition-colors cursor-pointer"
+                                title={viewMode === "week" ? "Semana anterior" : "Día anterior"}
+                                aria-label={viewMode === "week" ? "Semana anterior" : "Día anterior"}
+                            >
+                                <ChevronLeft className="w-4 h-4" />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleToday}
+                                className={`px-2.5 py-1 text-xs font-semibold border-x border-border transition-colors cursor-pointer ${
+                                    isToday
+                                        ? "bg-primary text-white"
+                                        : "text-foreground-soft hover:bg-surface-hover"
+                                }`}
+                            >
+                                Hoy
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleNext}
+                                className="p-1.5 hover:bg-surface-hover text-foreground-muted hover:text-foreground transition-colors cursor-pointer"
+                                title={viewMode === "week" ? "Semana siguiente" : "Día siguiente"}
+                                aria-label={viewMode === "week" ? "Semana siguiente" : "Día siguiente"}
+                            >
+                                <ChevronRight className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                            <h2 className="font-serif font-bold text-sm sm:text-base text-foreground capitalize truncate tracking-tight">
+                                <span className="hidden sm:inline">
+                                    {viewMode === "week" ? formattedWeekTitle : formattedDayTitle}
+                                </span>
+                                <span className="sm:hidden">
+                                    {viewMode === "week"
+                                        ? compactWeekTitle
+                                        : currentViewDate.toLocaleDateString("es-ES", {
+                                              weekday: "short",
+                                              day: "numeric",
+                                              month: "short",
+                                          })}
+                                </span>
+                            </h2>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-subtle text-foreground-muted shrink-0">
+                                {viewMode === "week" && (
+                                    <span className="font-mono text-[10px] text-muted-subtle mr-0.5">
+                                        S{weekNumber} ·
+                                    </span>
+                                )}
+                                {activeAppointmentsCount} {activeAppointmentsCount === 1 ? "cita" : "citas"}
+                            </span>
+                        </div>
+                    </div>
+
+                    {/* Derecha: Toggle Día/Semana + Refresh + Nueva Cita */}
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+                        <div className="inline-flex items-center bg-surface-subtle p-0.5 rounded-lg border border-border-subtle shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setViewMode("day")}
+                                className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                                    viewMode === "day"
+                                        ? "bg-card text-foreground shadow-2xs"
+                                        : "text-muted-foreground hover:text-foreground"
+                                }`}
+                            >
+                                <Clock className="w-3.5 h-3.5 text-primary" />
+                                <span>Día</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setViewMode("week")}
+                                className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                                    viewMode === "week"
+                                        ? "bg-card text-foreground shadow-2xs"
+                                        : "text-muted-foreground hover:text-foreground"
+                                }`}
+                            >
+                                <CalendarDays className="w-3.5 h-3.5 text-primary" />
+                                <span>Semana</span>
+                            </button>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={handleManualRefresh}
+                            className="p-1.5 text-foreground-muted hover:text-foreground hover:bg-surface-hover rounded-lg transition-colors cursor-pointer shrink-0"
+                            title="Actualizar citas en vivo"
+                            aria-label="Actualizar citas"
+                        >
+                            <RotateCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-primary" : ""}`} />
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => handleOpenModal(currentViewDate, scheduleConfig.startHour)}
+                            className="bg-primary-deep hover:bg-primary-deep-hover text-card font-semibold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98] shrink-0"
+                        >
+                            <Plus className="w-3.5 h-3.5 text-accent-hover" />
+                            <span>Nueva Cita UGD</span>
+                        </button>
+                    </div>
+                </div>
+
+                {/* Filtro de Representantes solo en móvil/tablet (en escritorio siempre visible en RightPanel) */}
+                <div className="lg:hidden">
+                    <CustomSelect
+                        value={selectedRepId}
+                        onChange={(val) => setSelectedRepId(val)}
+                        options={repFilterOptions}
+                        icon={<Filter className="w-3.5 h-3.5 text-primary" />}
+                        placeholder="Todos los Representantes"
+                        size="sm"
+                    />
+                </div>
+            </div>
+
+            {/* 2. Barra plana de filtros de turno (solo en Vista Día) */}
+            {viewMode === "day" && (
+                <div className="px-4 sm:px-5 py-2 border-b border-border-subtle bg-surface-subtle/30 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+                    <div className="flex items-center gap-1 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setShiftFilter("all")}
+                            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                                shiftFilter === "all"
+                                    ? "bg-primary text-white font-semibold"
+                                    : "text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                            }`}
+                        >
+                            {isToday && !showPastTodaySlots
+                                ? `Resto del día (${baseTimeSlots.length})`
+                                : `Todo el día (${baseTimeSlots.length})`}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setShiftFilter("morning")}
+                            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                                shiftFilter === "morning"
+                                    ? "bg-primary text-white font-semibold"
+                                    : "text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                            }`}
+                        >
+                            <Sun className="w-3 h-3" />
+                            <span>Mañana</span>
+                            {morningCount > 0 && (
+                                <span
+                                    className={`text-[10px] px-1.5 rounded-full font-bold ${
+                                        shiftFilter === "morning"
+                                            ? "bg-white/25 text-white"
+                                            : "bg-accent text-accent-foreground"
+                                    }`}
+                                >
+                                    {morningCount}
+                                </span>
+                            )}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setShiftFilter("afternoon")}
+                            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                                shiftFilter === "afternoon"
+                                    ? "bg-primary text-white font-semibold"
+                                    : "text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                            }`}
+                        >
+                            <Sunset className="w-3 h-3" />
+                            <span>Tarde</span>
+                            {afternoonCount > 0 && (
+                                <span
+                                    className={`text-[10px] px-1.5 rounded-full font-bold ${
+                                        shiftFilter === "afternoon"
+                                            ? "bg-white/25 text-white"
+                                            : "bg-accent text-accent-foreground"
+                                    }`}
+                                >
+                                    {afternoonCount}
+                                </span>
+                            )}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setShiftFilter("booked")}
+                            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                                shiftFilter === "booked"
+                                    ? "bg-primary-deep text-white font-semibold"
+                                    : "text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                            }`}
+                        >
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Con citas ({dayAppointments.length})</span>
+                        </button>
+                    </div>
+
+                    <span className="text-[11px] text-muted-subtle font-mono hidden sm:inline shrink-0">
+                        {scheduleConfig.startHour} – {scheduleConfig.endHour} · {scheduleConfig.slotInterval} min
+                    </span>
+                </div>
+            )}
 
             {/* 3. VISTA PRINCIPAL: Desglose por Horas del Día (Timeline Agenda) */}
             {viewMode === 'day' && (
@@ -530,7 +692,7 @@ export function MainCalendar({
                     pastSlotsCount={pastSlotsCount}
                     showPastTodaySlots={showPastTodaySlots}
                     onToggleShowPastSlots={() => setShowPastTodaySlots(prev => !prev)}
-                    baseTimeSlots={timeSlots}
+                    baseTimeSlots={baseTimeSlots}
                     filteredTimeSlots={filteredTimeSlots}
                     slotAppointmentsMap={slotAppointmentsMap}
                     dayAppointmentsCount={dayAppointments.length}
@@ -542,6 +704,7 @@ export function MainCalendar({
                     currentViewDate={currentViewDate}
                     slotInterval={scheduleConfig.slotInterval}
                     endHour={scheduleConfig.endHour}
+                    representativesById={representativesById}
                 />
             )}
 
@@ -553,6 +716,7 @@ export function MainCalendar({
                     currentViewDate={currentViewDate}
                     timeSlots={timeSlots}
                     selectedRepId={selectedRepId}
+                    representativesById={representativesById}
                     getAppointmentsForDay={getAppointmentsForDay}
                     onSelectDayDate={setCurrentViewDate}
                     onSwitchToDayView={(dayDate) => {

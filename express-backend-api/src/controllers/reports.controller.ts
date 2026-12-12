@@ -4,6 +4,14 @@ import type { AuthenticatedRequest } from "../middleware/auth.middleware";
 
 export type AccountStatus = "activo" | "inactivo" | "preregistrado";
 
+export interface DoctorandoReportAdenda {
+  numeroAdenda: number;
+  fechaInicio: string | null;
+  fechaFin: string | null;
+  meses: number | null;
+  tipoModificacion: string | null;
+}
+
 export interface DoctorandoReportItem {
   id: string;
   profileId: string;
@@ -14,6 +22,7 @@ export interface DoctorandoReportItem {
   apellidos: string;
   nombreCompleto: string;
   sexo: string | null;
+  fechaNacimiento: string | null;
   correoInstitucional: string;
   telefono: string | null;
   estadoCuenta: AccountStatus;
@@ -27,16 +36,30 @@ export interface DoctorandoReportItem {
   estadoExpediente: string | null;
   programaDoctoral: string | null;
   tituloAObtener: string | null;
+  tituloInvestigacion: string | null;
+  oficioRegistroProyecto: string | null;
+  fechaOficioRegistro: string | null;
   institucionDestino: string | null;
   paisDestino: string | null;
   convenio: string | null;
+  convenioFechaInicio: string | null;
+  convenioFechaFin: string | null;
   tipoFinanciamiento: string | null;
   tieneApoyoProyecto: boolean;
   tieneAlertaLegal: boolean;
   contratoInicio: string | null;
   contratoFin: string | null;
   contratoMeses: number | null;
+  observaciones: string | null;
+  historialInformes: string | null;
+  adendas: DoctorandoReportAdenda[];
   estadoDevengamiento: string | null;
+  devengamientoFechaInicio: string | null;
+  devengamientoTiempoTexto: string | null;
+  devengamientoFechaFinEstimada: string | null;
+  devengamientoOficioNotificacion: string | null;
+  devengamientoOficioActaTerminacion: string | null;
+  devengamientoOficioCierreProyecto: string | null;
   registroSenescyt: string | null;
   createdAt: string;
 }
@@ -89,11 +112,31 @@ export async function getDoctorandosReport(
             convenio: {
               select: {
                 nombre: true,
+                fechaInicio: true,
+                fechaFin: true,
+              },
+            },
+            adendas: {
+              orderBy: {
+                numeroAdenda: "asc",
+              },
+              select: {
+                numeroAdenda: true,
+                fechaInicio: true,
+                fechaFin: true,
+                meses: true,
+                tipoModificacion: true,
               },
             },
             devengamiento: {
               select: {
                 estado: true,
+                fechaInicio: true,
+                tiempoTexto: true,
+                fechaFinEstimada: true,
+                oficioNotificacion: true,
+                oficioActaTerminacion: true,
+                oficioCierreProyecto: true,
                 registroSenescyt: true,
               },
             },
@@ -117,6 +160,16 @@ export async function getDoctorandosReport(
           : "inactivo"
         : "preregistrado";
 
+      const adendas: DoctorandoReportAdenda[] = (primaryExp?.adendas ?? []).map(
+        (a) => ({
+          numeroAdenda: a.numeroAdenda,
+          fechaInicio: a.fechaInicio ? a.fechaInicio.toISOString() : null,
+          fechaFin: a.fechaFin ? a.fechaFin.toISOString() : null,
+          meses: a.meses ?? null,
+          tipoModificacion: a.tipoModificacion ?? null,
+        })
+      );
+
       return {
         id: d.id,
         profileId,
@@ -127,6 +180,9 @@ export async function getDoctorandosReport(
         apellidos: d.apellidos,
         nombreCompleto: `${d.nombres} ${d.apellidos}`.trim(),
         sexo: d.sexo ?? null,
+        fechaNacimiento: d.fechaNacimiento
+          ? d.fechaNacimiento.toISOString()
+          : null,
         correoInstitucional: d.correoInstitucional,
         telefono: d.telefono ?? null,
         estadoCuenta,
@@ -140,11 +196,22 @@ export async function getDoctorandosReport(
         estadoExpediente: primaryExp?.estado ?? null,
         programaDoctoral: primaryExp?.programaDoctoral?.nombre ?? null,
         tituloAObtener: primaryExp?.programaDoctoral?.tituloAObtener ?? null,
+        tituloInvestigacion: primaryExp?.tituloInvestigacion ?? null,
+        oficioRegistroProyecto: primaryExp?.oficioRegistroProyecto ?? null,
+        fechaOficioRegistro: primaryExp?.fechaOficioRegistro
+          ? primaryExp.fechaOficioRegistro.toISOString()
+          : null,
         institucionDestino:
           primaryExp?.programaDoctoral?.institucionDestino?.nombre ?? null,
         paisDestino:
           primaryExp?.programaDoctoral?.institucionDestino?.pais ?? null,
         convenio: primaryExp?.convenio?.nombre ?? null,
+        convenioFechaInicio: primaryExp?.convenio?.fechaInicio
+          ? primaryExp.convenio.fechaInicio.toISOString()
+          : null,
+        convenioFechaFin: primaryExp?.convenio?.fechaFin
+          ? primaryExp.convenio.fechaFin.toISOString()
+          : null,
         tipoFinanciamiento: primaryExp?.tipoFinanciamiento ?? null,
         tieneApoyoProyecto: primaryExp?.tieneApoyoProyecto ?? false,
         tieneAlertaLegal: primaryExp?.tieneAlertaLegal ?? false,
@@ -155,7 +222,25 @@ export async function getDoctorandosReport(
           ? primaryExp.contratoFin.toISOString()
           : null,
         contratoMeses: primaryExp?.contratoMeses ?? null,
+        observaciones: primaryExp?.observaciones ?? null,
+        historialInformes: primaryExp?.historialInformes ?? null,
+        adendas,
         estadoDevengamiento: primaryExp?.devengamiento?.estado ?? null,
+        devengamientoFechaInicio: primaryExp?.devengamiento?.fechaInicio
+          ? primaryExp.devengamiento.fechaInicio.toISOString()
+          : null,
+        devengamientoTiempoTexto:
+          primaryExp?.devengamiento?.tiempoTexto ?? null,
+        devengamientoFechaFinEstimada:
+          primaryExp?.devengamiento?.fechaFinEstimada
+            ? primaryExp.devengamiento.fechaFinEstimada.toISOString()
+            : null,
+        devengamientoOficioNotificacion:
+          primaryExp?.devengamiento?.oficioNotificacion ?? null,
+        devengamientoOficioActaTerminacion:
+          primaryExp?.devengamiento?.oficioActaTerminacion ?? null,
+        devengamientoOficioCierreProyecto:
+          primaryExp?.devengamiento?.oficioCierreProyecto ?? null,
         registroSenescyt: primaryExp?.devengamiento?.registroSenescyt ?? null,
         createdAt: d.createdAt.toISOString(),
       };

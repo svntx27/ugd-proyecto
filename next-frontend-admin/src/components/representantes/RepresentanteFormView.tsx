@@ -2,17 +2,9 @@
 
 import React from "react";
 import {
-    UserCheck,
-    Briefcase,
-    KeyRound,
-    Mail,
-    Shield,
-    Lock,
     Eye,
     EyeOff,
     AlertTriangle,
-    Building2,
-    MapPin,
     ArrowLeft,
     Check,
     Loader2,
@@ -20,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Representative } from "@/services/appointment.service";
+import { getRoleMeta } from "@/lib/role-badge.helper";
 
 export interface AdminRoleOption {
     code: string;
@@ -87,110 +80,74 @@ export function RepresentanteFormView({
     suggestedRoles,
     adminRoles,
 }: RepresentanteFormViewProps) {
+    const isAvailable = estado === "activo";
+
     return (
-        <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 pb-20 space-y-6 animate-in fade-in duration-200">
-            {/* Cabecera Principal de Navegación y Título */}
-            <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                    <Button
+        <div className="w-full pb-10 space-y-4 animate-in fade-in duration-200">
+            {/* Cabecera mínima directamente sobre el fondo del dashboard */}
+            <header className="flex items-center justify-between gap-3 pt-1">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <button
                         type="button"
-                        variant="outline"
-                        size="sm"
                         onClick={onBack}
                         disabled={submitting}
-                        className="rounded-xl border-border hover:bg-surface-hover text-foreground-muted hover:text-foreground text-xs shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground-muted hover:text-foreground transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                     >
-                        <ArrowLeft className="w-4 h-4 mr-1.5" /> Volver
-                    </Button>
-                    <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                            <span
-                                className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${
-                                    isEdit
-                                        ? "bg-amber-50 text-amber-700 border-amber-200"
-                                        : "bg-primary/10 text-primary border-primary/20"
-                                }`}
-                            >
-                                {isEdit ? "Modificación de Datos" : "Nuevo Registro"}
-                            </span>
-                            {isEdit && selectedRep && (
-                                <span className="text-[10px] font-medium text-muted-foreground bg-surface-subtle px-2 py-0.5 rounded-md">
-                                    ID #{selectedRep.id}
-                                </span>
-                            )}
-                        </div>
-                        <h1 className="text-base sm:text-xl font-bold text-foreground truncate">
-                            {isEdit
-                                ? `Editar Representante: ${selectedRep?.nombre || selectedRep?.name}`
-                                : "Registrar Nuevo Representante UGD"}
-                        </h1>
-                        <p className="text-xs text-muted-foreground">
-                            {isEdit
-                                ? "Actualiza los datos institucionales, sede de atención y credenciales de acceso."
-                                : "Configura el perfil de atención presencial y asigna credenciales manuales para el login."}
-                        </p>
-                    </div>
+                        <ArrowLeft className="w-4 h-4" />
+                        <span>Volver</span>
+                    </button>
+                    <span className="text-border-strong">/</span>
+                    <h1 className="text-base sm:text-lg font-bold text-foreground tracking-tight truncate">
+                        {isEdit
+                            ? `Editar Representante: ${selectedRep?.nombre || selectedRep?.name}`
+                            : "Registrar Nuevo Representante UGD"}
+                    </h1>
+                    {isEdit && selectedRep && (
+                        <span className="text-[10px] font-mono font-semibold text-muted-foreground bg-surface-subtle border border-border px-1.5 py-0.5 rounded-md shrink-0">
+                            #{selectedRep.id}
+                        </span>
+                    )}
                 </div>
-            </div>
+            </header>
 
-            {/* Formulario Secuencial (Cards Claras) */}
-            <div className="space-y-6">
-                {/* BLOQUE 1: Información Personal y Cargo Oficial */}
-                <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xs space-y-5">
-                    <div className="flex items-center gap-3 pb-3 border-b border-border-subtle">
-                        <div className="p-2 sm:p-2.5 rounded-xl bg-accent text-accent-foreground border border-border-strong shrink-0 shadow-2xs">
-                            <UserCheck className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
-                        </div>
-                        <div>
-                            <h2 className="text-sm sm:text-base font-bold text-foreground">
-                                1. Datos del Funcionario y Cargo
-                            </h2>
-                            <p className="text-xs text-muted-foreground">
-                                Información de identidad y título visible para los doctorandos.
-                            </p>
-                        </div>
-                    </div>
+            {/* Contenedor único plano con divisiones finas */}
+            <div className="bg-card border border-border rounded-2xl divide-y divide-border">
+                {/* 1. Identidad y Sede */}
+                <section className="p-5 space-y-3.5">
+                    <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Identidad y Sede
+                    </h2>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                        {/* Nombre Completo */}
-                        <div className="space-y-1.5 md:col-span-2">
-                            <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider flex items-center justify-between">
-                                <span>
-                                    Nombres y Apellidos Completos <span className="text-destructive">*</span>
-                                </span>
-                                <span className="text-[10px] font-normal text-muted-foreground lowercase">
-                                    (como aparecerá en citas)
-                                </span>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <div className="space-y-1">
+                            <label className="text-xs font-medium text-foreground-soft block">
+                                Nombres y Apellidos <span className="text-destructive">*</span>
                             </label>
                             <Input
                                 placeholder="Ej: Dr. Galo Javier González Hernández"
                                 value={nombre}
                                 onChange={(e) => onNombreChange(e.target.value)}
-                                className="w-full bg-white border-border focus:border-primary focus:ring-1 focus:ring-primary rounded-xl text-xs sm:text-sm"
+                                className="h-9 bg-card border-border focus:border-primary rounded-xl text-xs sm:text-sm"
                             />
                         </div>
 
-                        {/* Cargo Institucional */}
-                        <div className="space-y-1.5 md:col-span-2">
-                            <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider flex items-center gap-1.5">
-                                <Briefcase className="w-3.5 h-3.5 text-primary" />
+                        <div className="space-y-1">
+                            <label className="text-xs font-medium text-foreground-soft block">
                                 Cargo Institucional
                             </label>
                             <Input
-                                placeholder="Ej: Director UGD / Analista de Procesos de Doctorado"
+                                placeholder="Ej: Director UGD / Analista de Procesos"
                                 value={title}
                                 onChange={(e) => onTitleChange(e.target.value)}
-                                className="w-full bg-white border-border focus:border-primary focus:ring-1 focus:ring-primary rounded-xl text-xs sm:text-sm"
+                                className="h-9 bg-card border-border focus:border-primary rounded-xl text-xs sm:text-sm"
                             />
-                            {/* Sugerencias rápidas de cargo */}
-                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                                <span className="text-[11px] text-muted-foreground mr-1">Sugerencias:</span>
+                            <div className="flex flex-wrap items-center gap-1 pt-0.5">
                                 {suggestedRoles.map((role) => (
                                     <button
                                         key={role}
                                         type="button"
                                         onClick={() => onTitleChange(role)}
-                                        className="text-[11px] px-2.5 py-1 rounded-lg border border-border bg-surface-subtle hover:bg-surface-hover hover:border-border-strong text-foreground-soft hover:text-foreground font-medium transition-colors cursor-pointer"
+                                        className="text-[10px] px-2 py-0.5 rounded-md border border-border-subtle bg-surface-subtle/70 hover:bg-surface-hover text-muted-foreground hover:text-foreground font-medium transition-colors cursor-pointer"
                                     >
                                         + {role}
                                     </button>
@@ -198,125 +155,75 @@ export function RepresentanteFormView({
                             </div>
                         </div>
                     </div>
-                </div>
 
-                {/* BLOQUE 2: Cuenta de Acceso al Panel Administrativo */}
-                <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xs space-y-5">
-                    <div className="flex items-center gap-3 pb-3 border-b border-border-subtle">
-                        <div className="p-2 sm:p-2.5 rounded-xl bg-accent text-accent-foreground border border-border-strong shrink-0 shadow-2xs">
-                            <KeyRound className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <div className="space-y-1">
+                            <label className="text-xs font-medium text-foreground-soft block">
+                                Correo Institucional {!isEdit && <span className="text-destructive">*</span>}
+                            </label>
+                            <Input
+                                type="email"
+                                placeholder="ejemplo.funcionario@uce.edu.ec"
+                                value={email}
+                                onChange={(e) => onEmailChange(e.target.value)}
+                                className="h-9 bg-card border-border focus:border-primary rounded-xl text-xs sm:text-sm"
+                            />
                         </div>
-                        <div>
-                            <h2 className="text-sm sm:text-base font-bold text-foreground">
-                                2. Credenciales y Acceso al Panel
-                            </h2>
-                            <p className="text-xs text-muted-foreground">
-                                Cuenta institucional asignada para iniciar sesión en la plataforma.
-                            </p>
-                        </div>
-                    </div>
 
-                    {/* Correo Electrónico Institucional */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider flex items-center gap-1.5">
-                            <Mail className="w-3.5 h-3.5 text-primary" />
-                            Correo Institucional {!isEdit && <span className="text-destructive">*</span>}
-                        </label>
-                        <Input
-                            type="email"
-                            placeholder="ejemplo.funcionario@uce.edu.ec"
-                            value={email}
-                            onChange={(e) => onEmailChange(e.target.value)}
-                            className="w-full bg-white border-border focus:border-primary focus:ring-1 focus:ring-primary rounded-xl text-xs sm:text-sm"
-                        />
-                        <p className="text-[11px] text-muted-foreground">
-                            Usuario para acceder al portal administrativo.
-                        </p>
-                    </div>
-
-                    {/* Selección de Rol del Sistema */}
-                    <div className="space-y-2">
-                        <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider flex items-center gap-1.5">
-                            <Shield className="w-3.5 h-3.5 text-primary" />
-                            Nivel de Acceso y Rol
-                        </label>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                            {adminRoles.map((role) => {
-                                const isSelected = roleCode === role.code;
-                                return (
-                                    <div
-                                        key={role.code}
-                                        onClick={() => {
-                                            onRoleCodeChange(role.code);
-                                            if (!title) onTitleChange(role.label);
-                                        }}
-                                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
-                                            isSelected
-                                                ? "bg-accent/40 border-primary ring-2 ring-primary/20 shadow-2xs"
-                                                : "bg-surface-subtle/50 border-border hover:border-border-strong hover:bg-white"
-                                        }`}
-                                    >
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div className="flex items-center gap-2">
-                                                <div
-                                                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                                        isSelected ? "border-primary bg-primary" : "border-muted-subtle bg-white"
-                                                    }`}
-                                                >
-                                                    {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
-                                                </div>
-                                                <p className="text-xs sm:text-sm font-bold text-foreground">
-                                                    {role.label}
-                                                </p>
-                                            </div>
-                                        </div>
-                                        <p className="text-[11px] text-muted-foreground leading-relaxed">
-                                            {role.description}
-                                        </p>
-                                        <div className="pt-1 border-t border-border/50">
-                                            <span
-                                                className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border inline-block ${role.badgeClass}`}
-                                            >
-                                                {role.code}
-                                            </span>
-                                        </div>
-                                    </div>
-                                );
-                            })}
+                        <div className="space-y-1">
+                            <label className="text-xs font-medium text-foreground-soft block">
+                                Ventanilla / Sede de Atención
+                            </label>
+                            <Input
+                                value={ubicacion}
+                                onChange={(e) => onUbicacionChange(e.target.value)}
+                                placeholder="Unidad de Gestión de Doctorados - Módulo 1"
+                                className="h-9 bg-card border-border focus:border-primary rounded-xl text-xs sm:text-sm text-foreground"
+                            />
                         </div>
                     </div>
+                </section>
 
-                    {/* Contraseña Manual */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border-subtle">
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider flex items-center justify-between">
-                                <span className="flex items-center gap-1.5">
-                                    <Lock className="w-3.5 h-3.5 text-primary" />
-                                    {isEdit ? "Cambiar Contraseña" : "Contraseña Inicial"}{" "}
-                                    {!isEdit && <span className="text-destructive">*</span>}
-                                </span>
-                                {isEdit && <span className="text-[10px] text-muted-foreground lowercase">(opcional)</span>}
+                {/* 2. Acceso y Seguridad */}
+                <section className="p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Acceso y Seguridad
+                        </h2>
+                        {isEdit && (
+                            <span className="text-[11px] text-muted-subtle">
+                                Dejar en blanco para conservar la contraseña actual
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <div className="space-y-1">
+                            <label className="text-xs font-medium text-foreground-soft block">
+                                {isEdit ? "Nueva Contraseña" : "Contraseña Inicial"}{" "}
+                                {!isEdit && <span className="text-destructive">*</span>}
                             </label>
                             <div className="relative">
                                 <Input
                                     type={showPassword ? "text" : "password"}
-                                    placeholder={isEdit ? "Dejar en blanco para mantener actual" : "Mínimo 6 caracteres"}
+                                    placeholder={isEdit ? "Opcional" : "Mínimo 6 caracteres"}
                                     value={password}
                                     onChange={(e) => onPasswordChange(e.target.value)}
-                                    className="w-full bg-white border-border focus:border-primary focus:ring-1 focus:ring-primary rounded-xl text-xs sm:text-sm pr-10"
+                                    className="h-9 bg-card border-border focus:border-primary rounded-xl text-xs sm:text-sm pr-9"
                                 />
                                 <button
                                     type="button"
                                     onClick={onToggleShowPassword}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-1 cursor-pointer"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-1 cursor-pointer"
+                                    aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                                 >
-                                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                                 </button>
                             </div>
                         </div>
 
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider">
+                        <div className="space-y-1">
+                            <label className="text-xs font-medium text-foreground-soft block">
                                 Confirmar Contraseña {(!isEdit || password) && <span className="text-destructive">*</span>}
                             </label>
                             <Input
@@ -325,215 +232,208 @@ export function RepresentanteFormView({
                                 value={confirmPassword}
                                 onChange={(e) => onConfirmPasswordChange(e.target.value)}
                                 disabled={isEdit && !password}
-                                className={`w-full bg-white border-border rounded-xl text-xs sm:text-sm ${
+                                className={`h-9 bg-card border-border rounded-xl text-xs sm:text-sm ${
                                     confirmPassword && password !== confirmPassword
-                                        ? "border-destructive focus:border-destructive focus:ring-destructive/20"
-                                        : "focus:border-primary focus:ring-1 focus:ring-primary"
+                                        ? "border-destructive focus:border-destructive"
+                                        : "focus:border-primary"
                                 }`}
                             />
                             {confirmPassword && password !== confirmPassword && (
-                                <p className="text-[11px] text-destructive flex items-center gap-1">
-                                    <AlertTriangle className="w-3 h-3" /> Las contraseñas no coinciden.
+                                <p className="text-[11px] text-destructive flex items-center gap-1 pt-0.5">
+                                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                                    <span>Las contraseñas no coinciden.</span>
                                 </p>
                             )}
                         </div>
                     </div>
+                </section>
 
-                    {/* Estado de Acceso a la Cuenta (Panel Administrativo) */}
-                    <div className="space-y-2 pt-2 border-t border-border-subtle">
-                        <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider flex items-center gap-1.5">
-                            <Shield className="w-3.5 h-3.5 text-primary" />
-                            Acceso al Sistema / Estado de Cuenta
-                        </label>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div
-                                onClick={() => onUserIsActiveChange(true)}
-                                className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
-                                    userIsActive
-                                        ? "bg-accent/40 border-primary ring-2 ring-primary/20 shadow-2xs"
-                                        : "bg-surface-subtle/50 border-border hover:border-border-strong hover:bg-white"
-                                }`}
-                            >
-                                <div
-                                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                        userIsActive ? "border-primary bg-primary" : "border-muted-subtle bg-white"
+                {/* 3. Nivel de Acceso y Rol */}
+                <section className="p-5 space-y-3">
+                    <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Nivel de Acceso y Rol
+                    </h2>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                        {adminRoles.map((role) => {
+                            const isSelected = roleCode === role.code;
+                            const roleMeta = getRoleMeta(role.code);
+
+                            return (
+                                <button
+                                    key={role.code}
+                                    type="button"
+                                    title={role.description}
+                                    onClick={() => {
+                                        onRoleCodeChange(role.code);
+                                        if (!title) onTitleChange(role.label);
+                                    }}
+                                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer space-y-1 ${
+                                        isSelected
+                                            ? `${roleMeta.bgClass} ${roleMeta.borderClass} ring-1 ring-inset ring-black/5`
+                                            : "bg-card border-border hover:border-border-strong hover:bg-surface-subtle/50"
                                     }`}
                                 >
-                                    {userIsActive && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
-                                </div>
-                                <div>
-                                    <p className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
-                                        <span className="w-2 h-2 rounded-full bg-success-dot inline-block animate-pulse"></span>
-                                        Cuenta Habilitada (Acceso Permitido)
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-semibold text-foreground truncate">
+                                            {role.label}
+                                        </span>
+                                        <span
+                                            className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md border shrink-0 ${roleMeta.bgClass} ${roleMeta.borderClass} ${roleMeta.textClass}`}
+                                        >
+                                            <span className={`w-1.5 h-1.5 rounded-full ${roleMeta.dotClass}`} />
+                                            {roleMeta.shortLabel}
+                                        </span>
+                                    </div>
+                                    <p className="text-[11px] text-muted-foreground truncate">
+                                        {role.description}
                                     </p>
-                                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                                        Puede iniciar sesión en el panel de administración normalmente.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div
-                                onClick={() => onUserIsActiveChange(false)}
-                                className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
-                                    !userIsActive
-                                        ? "bg-destructive-bg border-destructive ring-2 ring-destructive/20 shadow-2xs"
-                                        : "bg-surface-subtle/50 border-border hover:border-border-strong hover:bg-white"
-                                }`}
-                            >
-                                <div
-                                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                        !userIsActive ? "border-destructive bg-destructive" : "border-muted-subtle bg-white"
-                                    }`}
-                                >
-                                    {!userIsActive && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
-                                </div>
-                                <div>
-                                    <p className="text-xs sm:text-sm font-bold text-destructive-text flex items-center gap-1.5">
-                                        <span className="w-2 h-2 rounded-full bg-destructive inline-block"></span>
-                                        Cuenta Bloqueada (Acceso Restringido)
-                                    </p>
-                                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                                        Impide el inicio de sesión al panel administrativo para este usuario.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
+                                </button>
+                            );
+                        })}
                     </div>
-                </div>
+                </section>
 
-                {/* BLOQUE 3: Ubicación Presencial y Estado de Disponibilidad */}
-                <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xs space-y-5">
-                    <div className="flex items-center gap-3 pb-3 border-b border-border-subtle">
-                        <div className="p-2 sm:p-2.5 rounded-xl bg-accent text-accent-foreground border border-border-strong shrink-0 shadow-2xs">
-                            <Building2 className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
-                        </div>
-                        <div>
-                            <h2 className="text-sm sm:text-base font-bold text-foreground">
-                                3. Sede de Atención y Estado de Turnos
-                            </h2>
-                            <p className="text-xs text-muted-foreground">
-                                Lugar físico donde se recibirán los doctorandos y disponibilidad del calendario.
-                            </p>
-                        </div>
-                    </div>
+                {/* 4. Estados (Switches compactos) */}
+                <section className="p-5 space-y-3">
+                    <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Estados de Operación
+                    </h2>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                        {/* Sede / Ventanilla de Atención */}
-                        <div className="space-y-1.5 md:col-span-2">
-                            <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider flex items-center gap-1.5">
-                                <MapPin className="w-3.5 h-3.5 text-primary" />
-                                Ventanilla / Sede de Atención Presencial
-                            </label>
-                            <Input
-                                value={ubicacion}
-                                onChange={(e) => onUbicacionChange(e.target.value)}
-                                placeholder="Unidad de Gestión de Doctorados - Módulo 1"
-                                className="w-full bg-white border-border focus:border-primary focus:ring-1 focus:ring-primary rounded-xl text-xs sm:text-sm text-foreground"
-                            />
-                            <p className="text-[11px] text-muted-foreground">
-                                Dirección física especificada en el comprobante que se envía al alumno al agendar.
-                            </p>
-                        </div>
-
-                        {/* Estado de Disponibilidad para Citas Presenciales */}
-                        <div className="space-y-1.5 md:col-span-2">
-                            <label className="text-xs font-bold text-foreground-soft uppercase tracking-wider">
-                                Disponibilidad para Citas Presenciales (Portal Estudiantes)
-                            </label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div
-                                    onClick={() => onEstadoChange("activo")}
-                                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
-                                        estado === "activo"
-                                            ? "bg-success-bg border-primary ring-2 ring-primary/20 shadow-2xs"
-                                            : "bg-surface-subtle/50 border-border hover:border-border-strong hover:bg-white"
-                                    }`}
-                                >
-                                    <div
-                                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                            estado === "activo" ? "border-primary bg-primary" : "border-muted-subtle bg-white"
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {/* Toggle Estado de Cuenta */}
+                        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-border bg-surface-subtle/35">
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs font-semibold text-foreground">
+                                        Estado de Cuenta
+                                    </span>
+                                    <span
+                                        className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                                            userIsActive
+                                                ? "bg-success-bg text-success"
+                                                : "bg-destructive-bg text-destructive"
                                         }`}
                                     >
-                                        {estado === "activo" && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
-                                    </div>
-                                    <div>
-                                        <p className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
-                                            <span className="w-2 h-2 rounded-full bg-success-dot inline-block animate-pulse"></span>
-                                            Atención Habilitada (Activo)
-                                        </p>
-                                        <p className="text-[11px] text-muted-foreground mt-0.5">
-                                            Aparecerá en el portal estudiantil para agendar turnos presenciales.
-                                        </p>
-                                    </div>
+                                        <span
+                                            className={`w-1.5 h-1.5 rounded-full ${
+                                                userIsActive ? "bg-success-dot" : "bg-destructive"
+                                            }`}
+                                        />
+                                        {userIsActive ? "Habilitada" : "Bloqueada"}
+                                    </span>
                                 </div>
+                                <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                                    Acceso al panel administrativo
+                                </p>
+                            </div>
 
-                                <div
-                                    onClick={() => onEstadoChange("pausado")}
-                                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
-                                        estado === "pausado"
-                                            ? "bg-warning-bg border-warning ring-2 ring-warning/20 shadow-2xs"
-                                            : "bg-surface-subtle/50 border-border hover:border-border-strong hover:bg-white"
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={userIsActive}
+                                aria-label="Alternar estado de cuenta"
+                                onClick={() => onUserIsActiveChange(!userIsActive)}
+                                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                                    userIsActive ? "bg-success-dot" : "bg-border-strong"
+                                }`}
+                            >
+                                <span
+                                    className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+                                        userIsActive ? "translate-x-4.5" : "translate-x-1"
                                     }`}
-                                >
-                                    <div
-                                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                            estado === "pausado" ? "border-warning bg-warning" : "border-muted-subtle bg-white"
+                                />
+                            </button>
+                        </div>
+
+                        {/* Toggle Disponibilidad para Citas */}
+                        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-border bg-surface-subtle/35">
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs font-semibold text-foreground">
+                                        Disponibilidad para Citas
+                                    </span>
+                                    <span
+                                        className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                                            isAvailable
+                                                ? "bg-success-bg text-success"
+                                                : "bg-warning-bg text-warning"
                                         }`}
                                     >
-                                        {estado === "pausado" && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
-                                    </div>
-                                    <div>
-                                        <p className="text-xs sm:text-sm font-bold text-warning-text flex items-center gap-1.5">
-                                            <span className="w-2 h-2 rounded-full bg-warning-dot inline-block"></span>
-                                            Atención Pausada (Pausado)
-                                        </p>
-                                        <p className="text-[11px] text-muted-foreground mt-0.5">
-                                            No se dibujará en el portal de estudiantes. Puede recibir citas redirigidas o delegadas internamente (ej. Dirección UGD).
-                                        </p>
-                                    </div>
+                                        <span
+                                            className={`w-1.5 h-1.5 rounded-full ${
+                                                isAvailable ? "bg-success-dot" : "bg-warning-dot"
+                                            }`}
+                                        />
+                                        {isAvailable ? "Activa" : "Pausada"}
+                                    </span>
                                 </div>
+                                <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                                    Visible en el portal de estudiantes
+                                </p>
                             </div>
+
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={isAvailable}
+                                aria-label="Alternar disponibilidad para citas"
+                                onClick={() => onEstadoChange(isAvailable ? "pausado" : "activo")}
+                                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                                    isAvailable ? "bg-success-dot" : "bg-warning-dot"
+                                }`}
+                            >
+                                <span
+                                    className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+                                        isAvailable ? "translate-x-4.5" : "translate-x-1"
+                                    }`}
+                                />
+                            </button>
                         </div>
                     </div>
-                </div>
-            </div>
+                </section>
 
-            {/* Barra Inferior de Acciones */}
-            <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
-                <p className="text-xs text-muted-foreground text-center sm:text-left">
-                    {isEdit
-                        ? "Los cambios en credenciales o ubicación se aplicarán de inmediato."
-                        : "Al guardar, se creará el usuario con acceso al panel y su perfil de atención presencial."}
-                </p>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onBack}
-                        disabled={submitting}
-                        className="rounded-xl border-border hover:bg-surface-hover text-xs font-medium w-full sm:w-auto cursor-pointer"
-                    >
-                        Cancelar
-                    </Button>
-                    <Button
-                        type="button"
-                        onClick={onSubmit}
-                        disabled={submitting}
-                        className="bg-primary hover:bg-primary-hover text-white font-medium rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs w-full sm:w-auto px-6 py-2.5 cursor-pointer"
-                    >
-                        {submitting ? (
-                            <>
-                                <Loader2 className="w-4 h-4 animate-spin" />{" "}
-                                {isEdit ? "Guardando Cambios..." : "Registrando y Asignando Credenciales..."}
-                            </>
-                        ) : (
-                            <>
-                                <Check className="w-4 h-4" />{" "}
-                                {isEdit ? "Actualizar Representante" : "Registrar y Asignar Credenciales"}
-                            </>
-                        )}
-                    </Button>
-                </div>
+                {/* 5. Única barra de acciones fija abajo */}
+                <footer className="sticky bottom-0 z-20 bg-card/95 backdrop-blur rounded-b-2xl px-5 py-3.5 flex items-center justify-between gap-3">
+                    <p className="hidden sm:block text-[11px] text-muted-foreground truncate">
+                        {isEdit
+                            ? "Los cambios se aplicarán de inmediato."
+                            : "Se creará el acceso al panel y el perfil de atención presencial."}
+                    </p>
+                    <div className="flex items-center justify-end gap-2 w-full sm:w-auto shrink-0">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onBack}
+                            disabled={submitting}
+                            className="flex-1 sm:flex-initial rounded-xl border-border bg-card hover:bg-surface-hover text-xs font-medium h-9 px-4 cursor-pointer"
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={onSubmit}
+                            disabled={submitting}
+                            className="flex-1 sm:flex-initial bg-primary hover:bg-primary-hover text-white font-semibold rounded-xl text-xs h-9 px-4 flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                            {submitting ? (
+                                <>
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    <span>{isEdit ? "Guardando..." : "Registrando..."}</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>
+                                        {isEdit
+                                            ? "Actualizar Representante"
+                                            : "Registrar y Asignar Credenciales"}
+                                    </span>
+                                </>
+                            )}
+                        </Button>
+                    </div>
+                </footer>
             </div>
         </div>
     );

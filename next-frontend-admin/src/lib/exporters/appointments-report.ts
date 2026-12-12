@@ -2,7 +2,7 @@ import type { Appointment } from "@/services/appointment.service";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
 import type { ExportColumn, ExportMetadata } from "./core/types";
 import { exportRowsToCsv } from "./core/generic-csv";
-import { exportRowsToXls } from "./core/generic-xls";
+import { exportRowsToXlsx } from "./core/generic-xlsx";
 import { exportRowsToPdf } from "./core/generic-pdf";
 import type { ExportFormatId } from "./index";
 
@@ -38,6 +38,8 @@ export const APPOINTMENTS_EXPORT_COLUMNS: ExportColumn<Appointment>[] = [
         key: "index",
         header: "N°",
         xlsWidth: 6,
+        xlsAlign: "center",
+        xlsFormat: "number",
         includeInPdf: false,
         getValue: (_row, index) => String(index + 1),
     },
@@ -45,6 +47,7 @@ export const APPOINTMENTS_EXPORT_COLUMNS: ExportColumn<Appointment>[] = [
         key: "id",
         header: "ID Cita",
         xlsWidth: 10,
+        xlsAlign: "center",
         includeInPdf: true,
         pdfWidth: 14,
         pdfHalign: "center",
@@ -53,7 +56,9 @@ export const APPOINTMENTS_EXPORT_COLUMNS: ExportColumn<Appointment>[] = [
     {
         key: "fecha",
         header: "Fecha",
-        xlsWidth: 13,
+        xlsWidth: 14,
+        xlsAlign: "center",
+        xlsFormat: "date",
         includeInPdf: true,
         pdfWidth: 20,
         pdfHalign: "center",
@@ -63,6 +68,8 @@ export const APPOINTMENTS_EXPORT_COLUMNS: ExportColumn<Appointment>[] = [
         key: "hora",
         header: "Hora",
         xlsWidth: 9,
+        xlsAlign: "center",
+        xlsFormat: "text",
         includeInPdf: true,
         pdfWidth: 13,
         pdfHalign: "center",
@@ -72,6 +79,7 @@ export const APPOINTMENTS_EXPORT_COLUMNS: ExportColumn<Appointment>[] = [
         key: "estado",
         header: "Estado",
         xlsWidth: 18,
+        xlsAlign: "center",
         includeInPdf: true,
         pdfWidth: 23,
         getValue: (row) => getAppointmentStatusMeta(row.estado).label,
@@ -100,7 +108,9 @@ export const APPOINTMENTS_EXPORT_COLUMNS: ExportColumn<Appointment>[] = [
     {
         key: "cedula",
         header: "Cédula",
-        xlsWidth: 14,
+        xlsWidth: 15,
+        xlsAlign: "center",
+        xlsFormat: "text",
         includeInPdf: true,
         pdfWidth: 21,
         getValue: (row) => row.usuario_cedula || "—",
@@ -122,7 +132,7 @@ export const APPOINTMENTS_EXPORT_COLUMNS: ExportColumn<Appointment>[] = [
     {
         key: "materia",
         header: "Motivo / Asunto",
-        xlsWidth: 32,
+        xlsWidth: 48,
         includeInPdf: true,
         getValue: (row) => row.materia || "—",
     },
@@ -173,13 +183,15 @@ export async function exportAppointmentsReport(
     meta?: ExportMetadata
 ): Promise<string> {
     switch (format) {
-        case "xls":
-            return exportRowsToXls(appointments, APPOINTMENTS_EXPORT_COLUMNS, {
+        case "xlsx":
+        case "xlsx-padron":
+            return exportRowsToXlsx(appointments, APPOINTMENTS_EXPORT_COLUMNS, {
                 filePrefix: APPOINTMENTS_FILE_PREFIX,
                 sheetName: "Auditoría Citas UGD",
                 defaultTitle: "REPORTE DE AUDITORÍA Y CONSTANCIA DE CITAS PRESENCIALES — UGD",
                 emptyFilterLabel: "Sin filtros específicos (Historial completo)",
                 meta,
+                freezeColumns: 3,
             });
         case "csv":
             return exportRowsToCsv(

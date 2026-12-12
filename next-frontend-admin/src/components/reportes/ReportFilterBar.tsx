@@ -133,23 +133,23 @@ export function ReportFilterBar({
             : GROUP_BY_OPTIONS.find((g) => g.key === groupBy)?.label || "Sin agrupar";
 
     return (
-        <div className="bg-card border border-border rounded-2xl p-3.5 sm:p-4 space-y-3 shadow-2xs">
+        <div className="px-4 py-3 border-b border-border bg-card space-y-2.5">
             {/* Fila 1: Buscador + Agrupación + Botón de filtros avanzados */}
             <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
                 <div className="relative flex-1 min-w-0">
-                    <Search className="w-4 h-4 text-muted-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-3.5 h-3.5 text-muted-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                         type="text"
                         placeholder="Buscar por nombre, cédula, correo, país, universidad o programa..."
                         value={filters.search}
                         onChange={(e) => onFilterChange("search", e.target.value)}
-                        className="w-full pl-10 pr-9 py-2 bg-surface-subtle border border-border rounded-xl text-xs sm:text-sm text-foreground placeholder-muted-subtle focus:outline-none focus:border-primary focus:bg-white transition-all font-medium"
+                        className="w-full h-9 pl-9 pr-8 bg-surface-subtle/60 border border-border rounded-xl text-xs text-foreground placeholder-muted-subtle focus:outline-none focus:border-primary focus:bg-card transition-all font-medium"
                     />
                     {filters.search && (
                         <button
                             type="button"
                             onClick={() => onFilterChange("search", "")}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
                             aria-label="Limpiar búsqueda"
                         >
                             <X className="w-3.5 h-3.5" />
@@ -175,16 +175,16 @@ export function ReportFilterBar({
                     <button
                         type="button"
                         onClick={() => setShowAdvanced((prev) => !prev)}
-                        className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-medium transition-all cursor-pointer shrink-0 ${
+                        className={`inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                             showAdvanced || advancedActiveCount > 0
-                                ? "bg-accent border-border-strong text-accent-foreground font-semibold"
-                                : "bg-surface-subtle border-border text-foreground-soft hover:bg-white"
+                                ? "bg-accent border-border-strong text-accent-foreground"
+                                : "bg-card border-border text-foreground-soft hover:bg-surface-hover"
                         }`}
                     >
                         <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                         <span>Más filtros</span>
                         {advancedActiveCount > 0 && (
-                            <span className="text-[11px] font-bold bg-primary text-primary-foreground px-1.5 py-0.2 rounded-md">
+                            <span className="text-[10px] font-bold bg-primary text-primary-foreground px-1.5 py-0.2 rounded-full">
                                 {advancedActiveCount}
                             </span>
                         )}

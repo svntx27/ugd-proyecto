@@ -269,17 +269,17 @@ export default function UsuariosPage() {
                     />
                 ) : (
                     <>
-                        {/* Header Global */}
-                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-border shadow-xs">
-                            <div className="flex items-center gap-3.5">
-                                <div className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-gold-light border border-gold-border text-gold shadow-2xs shrink-0">
-                                    <Users className="w-5 h-5 sm:w-6 sm:h-6 text-gold" />
+                        {/* Cabecera limpia directamente sobre el fondo del dashboard */}
+                        <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pt-1">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 rounded-xl bg-gold-light border border-gold-border text-gold shrink-0">
+                                    <Users className="w-5 h-5 text-gold" />
                                 </div>
                                 <div>
-                                    <h1 className="text-lg sm:text-2xl font-bold text-foreground tracking-tight">
+                                    <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                                         Directorio de Estudiantes
                                     </h1>
-                                    <p className="text-muted-foreground text-xs sm:text-sm">
+                                    <p className="text-muted-foreground text-xs sm:text-sm mt-0.5">
                                         Supervisa las cuentas y accesos de los estudiantes doctorandos en la plataforma UGD UCE.
                                     </p>
                                 </div>
@@ -293,43 +293,47 @@ export default function UsuariosPage() {
                                         setIsRegistering(true);
                                         window.scrollTo({ top: 0, behavior: "smooth" });
                                     }}
-                                    className="bg-primary hover:bg-primary-hover text-white rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-xs px-3.5 py-2.5 transition-all self-stretch sm:self-auto justify-center cursor-pointer"
+                                    className="bg-primary hover:bg-primary-hover text-white rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 px-4 h-9 transition-all self-stretch sm:self-auto justify-center cursor-pointer"
                                 >
                                     <UserPlus className="w-4 h-4" />
                                     <span>Registrar Estudiante</span>
                                 </Button>
                             )}
+                        </header>
+
+                        {/* Contenedor Único: Métricas + Filtros + Tabla + Paginación */}
+                        <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                            <UsuariosStatsGrid
+                                stats={stats}
+                                selectedStatus={statusFilter}
+                                onSelectStatus={setStatusFilter}
+                            />
+
+                            <UsuariosFilterBar
+                                search={search}
+                                onSearchChange={setSearch}
+                                statusFilter={statusFilter}
+                                onStatusChange={setStatusFilter}
+                            />
+
+                            <UsuariosTable
+                                loading={loading}
+                                filteredUsers={filteredUsers}
+                                paginatedUsers={paginatedUsers}
+                                currentPage={currentPage}
+                                pageSize={pageSize}
+                                totalPages={totalPages}
+                                canEditUsers={canEditUsers}
+                                togglingId={togglingId}
+                                onPageChange={setCurrentPage}
+                                onPageSizeChange={setPageSize}
+                                onUserDetail={handleOpenUserDetail}
+                                onToggleUserStatus={setUserToToggle}
+                                onResetFilters={handleResetFilters}
+                                hasActiveFilters={hasActiveFilters}
+                                getInitials={getInitials}
+                            />
                         </div>
-
-                        {/* Metric Summary Cards */}
-                        <UsuariosStatsGrid stats={stats} />
-
-                        {/* Filter and Search Bar */}
-                        <UsuariosFilterBar
-                            search={search}
-                            onSearchChange={setSearch}
-                            statusFilter={statusFilter}
-                            onStatusChange={setStatusFilter}
-                        />
-
-                        {/* Master Directory: Adaptive View */}
-                        <UsuariosTable
-                            loading={loading}
-                            filteredUsers={filteredUsers}
-                            paginatedUsers={paginatedUsers}
-                            currentPage={currentPage}
-                            pageSize={pageSize}
-                            totalPages={totalPages}
-                            canEditUsers={canEditUsers}
-                            togglingId={togglingId}
-                            onPageChange={setCurrentPage}
-                            onPageSizeChange={setPageSize}
-                            onUserDetail={handleOpenUserDetail}
-                            onToggleUserStatus={setUserToToggle}
-                            onResetFilters={handleResetFilters}
-                            hasActiveFilters={hasActiveFilters}
-                            getInitials={getInitials}
-                        />
 
                         {/* Confirm State Change Dialog */}
                         <UserToggleStatusDialog

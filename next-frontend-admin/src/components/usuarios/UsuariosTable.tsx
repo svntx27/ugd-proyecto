@@ -12,7 +12,7 @@ import {
     Loader2,
 } from "lucide-react";
 import { User } from "@/services/user.service";
-import { TableEmptyState } from "@/components/common/TableEmptyState";
+import { Button } from "@/components/ui/button";
 
 export interface UsuariosTableProps {
     loading: boolean;
@@ -51,7 +51,7 @@ export function UsuariosTable({
 }: UsuariosTableProps) {
     if (loading) {
         return (
-            <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-12 text-center shadow-xs">
+            <div className="py-12 text-center bg-card">
                 <div className="inline-flex items-center gap-2.5 text-primary font-medium text-xs sm:text-sm">
                     <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
                     <span>Cargando directorio de estudiantes UGD...</span>
@@ -62,31 +62,44 @@ export function UsuariosTable({
 
     if (filteredUsers.length === 0) {
         return (
-            <TableEmptyState
-                icon={Users}
-                title="No se encontraron estudiantes coincidentes"
-                description={
-                    hasActiveFilters
+            <div className="py-12 px-6 text-center bg-card space-y-3">
+                <div className="w-11 h-11 rounded-xl bg-surface-subtle text-muted-foreground flex items-center justify-center mx-auto">
+                    <Users className="w-5 h-5" />
+                </div>
+                <h3 className="text-sm sm:text-base font-bold text-foreground">
+                    No se encontraron estudiantes coincidentes
+                </h3>
+                <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                    {hasActiveFilters
                         ? "Intenta modificar los filtros de búsqueda o el estado seleccionado."
-                        : "Aún no hay estudiantes registrados en el sistema."
-                }
-                actionText={hasActiveFilters ? "Restablecer filtros" : undefined}
-                onAction={hasActiveFilters ? onResetFilters : undefined}
-            />
+                        : "Aún no hay estudiantes registrados en el sistema."}
+                </p>
+                {hasActiveFilters && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={onResetFilters}
+                        className="rounded-xl mt-2 text-xs cursor-pointer"
+                    >
+                        Restablecer filtros
+                    </Button>
+                )}
+            </div>
         );
     }
 
     return (
-        <div className="bg-card rounded-2xl sm:rounded-3xl border border-border shadow-xs overflow-hidden">
+        <div className="bg-card">
             {/* 1. Desktop Table View */}
             <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="border-b border-border bg-surface-subtle/70 text-[11px] font-bold text-foreground-muted uppercase tracking-wider">
-                            <th className="py-3.5 px-6">Estudiante</th>
-                            <th className="py-3.5 px-4">Correo Institucional</th>
-                            <th className="py-3.5 px-4 text-center">Estado</th>
-                            <th className="py-3.5 px-6 text-right">Acción</th>
+                        <tr className="border-b border-border bg-surface-subtle/70 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                            <th className="py-3 px-5">Estudiante</th>
+                            <th className="py-3 px-4">Correo Institucional</th>
+                            <th className="py-3 px-4 text-center">Estado</th>
+                            <th className="py-3 px-5 text-right">Acción</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle text-sm text-foreground">
@@ -98,9 +111,9 @@ export function UsuariosTable({
                             const initials = getInitials(userName);
 
                             return (
-                                <tr key={u.id} className="hover:bg-background/80 transition-colors group">
+                                <tr key={u.id} className="hover:bg-surface-subtle/50 transition-colors group">
                                     {/* Identity & Avatar */}
-                                    <td className="py-3.5 px-6">
+                                    <td className="py-3 px-5">
                                         <div
                                             onClick={() => onUserDetail(u)}
                                             className="flex items-center gap-3 cursor-pointer group/user select-none"
@@ -159,7 +172,7 @@ export function UsuariosTable({
                                     </td>
 
                                     {/* Actions */}
-                                    <td className="py-3.5 px-6 text-right">
+                                    <td className="py-3 px-5 text-right">
                                         <div className="flex items-center justify-end gap-2">
                                             {isPre ? (
                                                 <div className="relative group/inv inline-block">
@@ -217,7 +230,7 @@ export function UsuariosTable({
                     const initials = getInitials(userName);
 
                     return (
-                        <div key={u.id} className="p-4 sm:p-5 hover:bg-background/60 transition-colors space-y-3">
+                        <div key={u.id} className="p-4 sm:p-5 hover:bg-surface-subtle/50 transition-colors space-y-3">
                             <div className="flex items-start justify-between gap-3">
                                 <div
                                     onClick={() => onUserDetail(u)}
@@ -303,8 +316,8 @@ export function UsuariosTable({
                 })}
             </div>
 
-            {/* Pagination Bar */}
-            <div className="py-3 px-3.5 sm:px-6 bg-surface-subtle/70 border-t border-border flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-foreground-muted">
+            {/* Pagination Bar integrada */}
+            <div className="py-3 px-4 sm:px-5 bg-surface-subtle/40 border-t border-border flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-foreground-muted">
                 {/* Counter */}
                 <div className="text-center md:text-left text-xs text-foreground-muted font-medium w-full md:w-auto">
                     <span>

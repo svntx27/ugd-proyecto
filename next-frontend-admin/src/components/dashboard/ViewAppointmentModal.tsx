@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Appointment } from "@/services/appointment.service";
 import { Eye, Trash2, Mail, Building2, Calendar, Clock, User, Loader2, FileText, CheckCircle2, FileWarning, Users } from "lucide-react";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
+import { parseMotivoCita } from "@/lib/motivos-cita";
 
 interface ViewAppointmentModalProps {
     isOpen: boolean;
@@ -43,6 +44,7 @@ export function ViewAppointmentModal({
     if (!appointment) return null;
 
     const statusMeta = getAppointmentStatusMeta(appointment.estado);
+    const parsedMateria = parseMotivoCita(appointment.materia);
 
     // Solo se permite cancelar si la cita está confirmada/vigente (no finalizada)
     const canCancel = statusMeta.code === 'ACTIVE';
@@ -208,8 +210,15 @@ export function ViewAppointmentModal({
                         {appointment.materia && (
                             <div className="space-y-1 pt-1">
                                 <span className="text-[10px] text-muted-foreground font-medium block">Motivo o Trámite Registrado</span>
-                                <div className="p-3 rounded-xl bg-card border border-border text-xs sm:text-sm text-foreground leading-relaxed">
-                                    {appointment.materia}
+                                <div className="p-3 rounded-xl bg-card border border-border space-y-1.5">
+                                    {parsedMateria.hasCategoria && parsedMateria.categoria && (
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-accent text-accent-foreground border border-border-strong">
+                                            {parsedMateria.categoria}
+                                        </span>
+                                    )}
+                                    <p className="text-xs sm:text-sm font-medium text-foreground leading-relaxed">
+                                        {parsedMateria.detalle || appointment.materia}
+                                    </p>
                                 </div>
                             </div>
                         )}

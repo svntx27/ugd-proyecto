@@ -8,6 +8,7 @@ import {
     Calendar,
     Clock,
     History,
+    Tag,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CustomSelect } from "@/components/ui/custom-select";
@@ -31,6 +32,9 @@ export interface CitasFilterHeaderProps {
     selectedStatus: string;
     onStatusChange: (val: string) => void;
     statusOptions: OptionItem[];
+    selectedCategory: string;
+    onCategoryChange: (val: string) => void;
+    categoryOptions: OptionItem[];
     showAdvancedFilters: boolean;
     onToggleAdvancedFilters: () => void;
     datePreset: DatePreset;
@@ -58,6 +62,9 @@ export function CitasFilterHeader({
     selectedStatus,
     onStatusChange,
     statusOptions,
+    selectedCategory,
+    onCategoryChange,
+    categoryOptions,
     showAdvancedFilters,
     onToggleAdvancedFilters,
     datePreset,
@@ -75,23 +82,83 @@ export function CitasFilterHeader({
     activeFiltersCount,
     onClearAllFilters,
 }: CitasFilterHeaderProps) {
+    const activeSecondaryChips = React.useMemo(() => {
+        const chips: { key: string; label: string; onRemove: () => void }[] = [];
+
+        if (selectedStatus !== "all") {
+            const st = statusOptions.find((s) => s.value === selectedStatus);
+            chips.push({
+                key: "status",
+                label: `Estado: ${st?.label || selectedStatus}`,
+                onRemove: () => onStatusChange("all"),
+            });
+        }
+        if (datePreset !== "all" || dateFrom || dateTo) {
+            const presetLabels: Record<DatePreset, string> = {
+                all: "Todas las fechas",
+                today: "Hoy",
+                upcoming: "Próximas",
+                week: "Esta semana",
+                month: "Este mes",
+                custom: `${dateFrom || "Inicio"} a ${dateTo || "Actualidad"}`,
+            };
+            chips.push({
+                key: "date",
+                label: `Periodo: ${presetLabels[datePreset]}`,
+                onRemove: () => onApplyDatePreset("all"),
+            });
+        }
+        if (selectedTimeFilter !== "all") {
+            const tf = timeFilterOptions.find((t) => t.value === selectedTimeFilter);
+            chips.push({
+                key: "time",
+                label: `Horario: ${tf?.label || selectedTimeFilter}`,
+                onRemove: () => onTimeFilterChange("all"),
+            });
+        }
+        if (sortOrder !== "date_desc") {
+            const so = sortOptions.find((s) => s.value === sortOrder);
+            chips.push({
+                key: "sort",
+                label: `Orden: ${so?.label || sortOrder}`,
+                onRemove: () => onSortOrderChange("date_desc"),
+            });
+        }
+
+        return chips;
+    }, [
+        selectedStatus,
+        statusOptions,
+        onStatusChange,
+        datePreset,
+        dateFrom,
+        dateTo,
+        onApplyDatePreset,
+        selectedTimeFilter,
+        timeFilterOptions,
+        onTimeFilterChange,
+        sortOrder,
+        sortOptions,
+        onSortOrderChange,
+    ]);
+
     return (
-        <div className="bg-card p-4 sm:p-5 rounded-2xl border border-border shadow-2xs space-y-4">
-            {/* Fila 1: Búsqueda + Representante + Estado */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
+        <div className="px-4 py-3 border-b border-border bg-card space-y-2.5">
+            {/* Fila 1 compacta: Buscador + Representante + Categoría + Filtros Avanzados */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
                 <div className="relative md:col-span-5">
-                    <Search className="w-4 h-4 text-muted-subtle absolute left-3.5 top-3" />
+                    <Search className="w-3.5 h-3.5 text-muted-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <Input
                         placeholder="Buscar por #ID, trámite, doctorando, correo o representante..."
                         value={search}
                         onChange={(e) => onSearchChange(e.target.value)}
-                        className="pl-10 pr-9"
+                        className="pl-9 pr-8 h-9 text-xs bg-surface-subtle/60 focus:bg-card rounded-xl border-border"
                     />
                     {search && (
                         <button
                             type="button"
                             onClick={() => onSearchChange("")}
-                            className="absolute right-3 top-2.5 text-muted-subtle hover:text-foreground p-0.5 rounded-md cursor-pointer"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-subtle hover:text-foreground p-0.5 rounded-md cursor-pointer"
                             title="Borrar búsqueda"
                         >
                             <X className="w-3.5 h-3.5" />
@@ -105,15 +172,20 @@ export function CitasFilterHeader({
                         onChange={onRepChange}
                         options={repOptions}
                         placeholder="Todos los Representantes"
+                        size="sm"
+                        triggerClassName="h-9"
                     />
                 </div>
 
                 <div className="md:col-span-3">
                     <CustomSelect
-                        value={selectedStatus}
-                        onChange={onStatusChange}
-                        options={statusOptions}
-                        placeholder="Todos los Estados"
+                        value={selectedCategory}
+                        onChange={onCategoryChange}
+                        options={categoryOptions}
+                        icon={<Tag className="w-3.5 h-3.5 text-primary" />}
+                        placeholder="Todas las Categorías"
+                        size="sm"
+                        triggerClassName="h-9"
                     />
                 </div>
 
@@ -121,26 +193,63 @@ export function CitasFilterHeader({
                     <button
                         type="button"
                         onClick={onToggleAdvancedFilters}
-                        className={`w-full md:w-auto h-10 px-3 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                            showAdvancedFilters
+                        className={`relative w-full md:w-auto h-9 px-3 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                            showAdvancedFilters || activeSecondaryChips.length > 0
                                 ? "bg-accent border-border-strong text-accent-foreground"
-                                : "bg-white border-border text-foreground-muted hover:bg-surface-hover"
+                                : "bg-card border-border text-foreground-muted hover:bg-surface-hover"
                         }`}
-                        title="Mostrar u ocultar subfiltros de fecha y hora"
+                        title="Filtros avanzados (fechas, horario y orden)"
                     >
-                        <SlidersHorizontal className="w-4 h-4" />
-                        <span className="md:hidden">Subfiltros de Fecha y Hora</span>
+                        <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                        <span className="md:hidden">Filtros avanzados</span>
+                        {activeFiltersCount > 0 && (
+                            <span className="inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full text-[10px] font-bold bg-primary text-white">
+                                {activeFiltersCount}
+                            </span>
+                        )}
                     </button>
                 </div>
             </div>
 
-            {/* Fila 2: Subfiltros por Fecha, Horario y Ordenamiento */}
+            {/* Chips discretos cuando hay filtros activos */}
+            {activeFiltersCount > 0 && !showAdvancedFilters && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {activeSecondaryChips.map((chip) => (
+                            <span
+                                key={chip.key}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-surface-subtle text-foreground-soft border border-border"
+                            >
+                                <span>{chip.label}</span>
+                                <button
+                                    type="button"
+                                    onClick={chip.onRemove}
+                                    className="text-muted-subtle hover:text-foreground cursor-pointer"
+                                    title="Quitar filtro"
+                                >
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        ))}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClearAllFilters}
+                        className="text-[11px] font-semibold text-destructive hover:text-destructive-text inline-flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-destructive-bg transition-colors cursor-pointer"
+                    >
+                        <X className="w-3 h-3" />
+                        Limpiar filtros ({activeFiltersCount})
+                    </button>
+                </div>
+            )}
+
+            {/* Panel desplegable de Filtros Avanzados (colapsado por defecto) */}
             {showAdvancedFilters && (
-                <div className="pt-3.5 border-t border-border-subtle space-y-3.5">
+                <div className="pt-3 border-t border-border-subtle space-y-3">
                     {/* Presets rápidos de fecha */}
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mr-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mr-1">
                                 Periodo:
                             </span>
                             {(
@@ -156,10 +265,10 @@ export function CitasFilterHeader({
                                     key={item.key}
                                     type="button"
                                     onClick={() => onApplyDatePreset(item.key)}
-                                    className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                                         datePreset === item.key
-                                            ? "bg-primary text-white border-primary"
-                                            : "bg-white text-foreground-muted border-border hover:bg-surface-hover hover:text-foreground"
+                                            ? "bg-primary text-white font-semibold"
+                                            : "bg-surface-subtle text-foreground-muted hover:bg-surface-hover hover:text-foreground"
                                     }`}
                                 >
                                     {item.label}
@@ -171,7 +280,7 @@ export function CitasFilterHeader({
                             <button
                                 type="button"
                                 onClick={onClearAllFilters}
-                                className="text-xs font-semibold text-destructive hover:text-destructive-text flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-destructive-bg transition-colors cursor-pointer"
+                                className="text-xs font-semibold text-destructive hover:text-destructive-text flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-destructive-bg transition-colors cursor-pointer"
                             >
                                 <X className="w-3.5 h-3.5" />
                                 Limpiar filtros ({activeFiltersCount})
@@ -180,23 +289,23 @@ export function CitasFilterHeader({
                     </div>
 
                     {/* Controles específicos de Rango de Fecha, Horario y Ordenamiento */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         <div className="space-y-1">
-                            <label className="text-[11px] font-semibold text-foreground-muted uppercase tracking-wider flex items-center gap-1.5">
-                                <Calendar className="w-3.5 h-3.5 text-primary" />
+                            <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                                <Calendar className="w-3 h-3 text-primary" />
                                 Fecha Desde
                             </label>
                             <input
                                 type="date"
                                 value={dateFrom}
                                 onChange={(e) => onDateFromChange(e.target.value)}
-                                className="w-full h-10 bg-white border border-border focus:border-primary focus:ring-2 focus:ring-accent px-3 rounded-xl text-foreground text-xs font-medium outline-none transition-all"
+                                className="w-full h-9 bg-card border border-border focus:border-primary focus:ring-2 focus:ring-accent px-3 rounded-xl text-foreground text-xs font-medium outline-none transition-all"
                             />
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-[11px] font-semibold text-foreground-muted uppercase tracking-wider flex items-center gap-1.5">
-                                <Calendar className="w-3.5 h-3.5 text-primary" />
+                            <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                                <Calendar className="w-3 h-3 text-primary" />
                                 Fecha Hasta
                             </label>
                             <input
@@ -204,13 +313,13 @@ export function CitasFilterHeader({
                                 value={dateTo}
                                 min={dateFrom || undefined}
                                 onChange={(e) => onDateToChange(e.target.value)}
-                                className="w-full h-10 bg-white border border-border focus:border-primary focus:ring-2 focus:ring-accent px-3 rounded-xl text-foreground text-xs font-medium outline-none transition-all"
+                                className="w-full h-9 bg-card border border-border focus:border-primary focus:ring-2 focus:ring-accent px-3 rounded-xl text-foreground text-xs font-medium outline-none transition-all"
                             />
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-[11px] font-semibold text-foreground-muted uppercase tracking-wider flex items-center gap-1.5">
-                                <Clock className="w-3.5 h-3.5 text-primary" />
+                            <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                                <Clock className="w-3 h-3 text-primary" />
                                 Horario / Jornada
                             </label>
                             <CustomSelect
@@ -218,12 +327,14 @@ export function CitasFilterHeader({
                                 onChange={onTimeFilterChange}
                                 options={timeFilterOptions}
                                 placeholder="Todos los Horarios"
+                                size="sm"
+                                triggerClassName="h-9"
                             />
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-[11px] font-semibold text-foreground-muted uppercase tracking-wider flex items-center gap-1.5">
-                                <History className="w-3.5 h-3.5 text-primary" />
+                            <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                                <History className="w-3 h-3 text-primary" />
                                 Ordenar Resultados
                             </label>
                             <CustomSelect
@@ -231,6 +342,8 @@ export function CitasFilterHeader({
                                 onChange={(val) => onSortOrderChange(val as SortOrder)}
                                 options={sortOptions}
                                 placeholder="Ordenar por..."
+                                size="sm"
+                                triggerClassName="h-9"
                             />
                         </div>
                     </div>

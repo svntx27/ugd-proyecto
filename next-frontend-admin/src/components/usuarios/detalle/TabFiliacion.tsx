@@ -21,18 +21,11 @@ export function TabFiliacion({
         <div className="space-y-6">
             {/* Bloque 1: Datos de Identidad y Contacto */}
             <div className="space-y-4">
-                <div className="flex items-center gap-2.5 pb-3 border-b border-border-subtle">
-                    <div className="p-2 rounded-xl bg-accent text-accent-foreground border border-border-strong">
-                        <IdCard className="w-5 h-5 text-primary" />
-                    </div>
-                    <div>
-                        <h2 className="text-base font-bold text-foreground">
-                            Datos Demográficos y de Identidad
-                        </h2>
-                        <p className="text-xs text-muted-foreground">
-                            Filiación personal y canales oficiales de comunicación
-                        </p>
-                    </div>
+                <div className="flex items-center gap-2">
+                    <IdCard className="w-4 h-4 text-primary shrink-0" />
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        Datos Demográficos y de Identidad
+                    </h2>
                 </div>
 
                 <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 text-xs">
@@ -111,19 +104,12 @@ export function TabFiliacion({
 
             {/* Bloque 2: Filiación Académica y Archivo Físico UGD */}
             {isDoctorando && (
-                <div className="space-y-4 pt-4 border-t border-border-subtle">
-                    <div className="flex items-center gap-2.5 pb-3 border-b border-border-subtle">
-                        <div className="p-2 rounded-xl bg-accent text-accent-foreground border border-border-strong">
-                            <GraduationCap className="w-5 h-5 text-primary" />
-                        </div>
-                        <div>
-                            <h2 className="text-base font-bold text-foreground">
-                                Filiación Académica y Archivo Físico UGD
-                            </h2>
-                            <p className="text-xs text-muted-foreground">
-                                Adscripción universitaria en la UCE y títulos profesionales
-                            </p>
-                        </div>
+                <div className="space-y-4 pt-5 border-t border-border">
+                    <div className="flex items-center gap-2">
+                        <GraduationCap className="w-4 h-4 text-primary shrink-0" />
+                        <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                            Filiación Académica y Archivo Físico UGD
+                        </h2>
                     </div>
 
                     <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 text-xs">

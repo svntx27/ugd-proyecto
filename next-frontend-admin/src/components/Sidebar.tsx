@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -80,6 +80,7 @@ interface SidebarProps {
 
 export function Sidebar({ initialRole = "" }: SidebarProps) {
     const pathname = usePathname();
+    const patternId = useId();
     const [userRole, setUserRole] = useState(initialRole);
     const [userName, setUserName] = useState("Administrador");
     const [mounted, setMounted] = useState(false);
@@ -273,80 +274,69 @@ export function Sidebar({ initialRole = "" }: SidebarProps) {
                 {/* User Info & Logout Footer */}
                 <div className={`p-4 sm:p-3 border-t border-border-subtle bg-surface-subtle/80 mt-auto ${isCollapsed ? "lg:p-2" : ""}`}>
                     <div
-                        className={`relative overflow-hidden flex items-center gap-3 p-2.5 sm:p-2 rounded-xl bg-card border border-border shadow-2xs transition-all ${
+                        className={`relative overflow-hidden flex items-center gap-3 p-2.5 sm:p-2 rounded-xl border transition-all ${roleMeta.bgClass} ${roleMeta.borderClass} ${
                             isCollapsed
                                 ? "lg:justify-center lg:p-1.5 lg:bg-transparent lg:border-transparent lg:shadow-none"
                                 : ""
                         }`}
                     >
-                        {/* Patrón ornamental de enrejado de balcón metálico / forja arquitectónica (SVG ligero, estética clásica y bajo costo computacional) */}
-                        {!isCollapsed && (
-                            <svg
-                                className="absolute inset-0 w-full h-full pointer-events-none opacity-[0.07] dark:opacity-[0.12] text-foreground"
-                                xmlns="http://www.w3.org/2000/svg"
-                                aria-hidden="true"
-                            >
-                                <defs>
-                                    <pattern
-                                        id="balcony-ironwork-pattern"
-                                        width="32"
-                                        height="32"
-                                        patternUnits="userSpaceOnUse"
-                                    >
-                                        {/* Celosía / Rombo principal de forja */}
-                                        <path
-                                            d="M 16 0 L 32 16 L 16 32 L 0 16 Z"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="0.75"
-                                        />
-                                        {/* Volutas entrelazadas de balcón metálico */}
-                                        <path
-                                            d="M 0 16 C 8 10, 8 22, 16 16 C 24 10, 24 22, 32 16"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="0.6"
-                                        />
-                                        <path
-                                            d="M 16 0 C 10 8, 22 8, 16 16 C 10 24, 22 24, 16 32"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="0.6"
-                                        />
-                                        {/* Medallón central ornamental */}
-                                        <circle
-                                            cx="16"
-                                            cy="16"
-                                            r="3.5"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="0.7"
-                                        />
-                                        {/* Remaches de forja en intersecciones */}
-                                        <circle cx="16" cy="16" r="1.1" fill="currentColor" />
-                                        <circle cx="0" cy="16" r="0.9" fill="currentColor" />
-                                        <circle cx="32" cy="16" r="0.9" fill="currentColor" />
-                                        <circle cx="16" cy="0" r="0.9" fill="currentColor" />
-                                        <circle cx="16" cy="32" r="0.9" fill="currentColor" />
-                                    </pattern>
-                                </defs>
-                                <rect width="100%" height="100%" fill="url(#balcony-ironwork-pattern)" />
-                            </svg>
-                        )}
+                        {/* Patrón SVG estilo barandal metálico de balcón teñido con el color del rol */}
+                        <svg
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute inset-0 h-full w-full opacity-[0.13] ${roleMeta.textClass} ${
+                                isCollapsed ? "lg:hidden" : ""
+                            }`}
+                            style={{
+                                maskImage: "linear-gradient(to left, rgba(0,0,0,1) 15%, rgba(0,0,0,0.18) 85%)",
+                                WebkitMaskImage: "linear-gradient(to left, rgba(0,0,0,1) 15%, rgba(0,0,0,0.18) 85%)",
+                            }}
+                        >
+                            <defs>
+                                <pattern id={patternId} width="28" height="48" patternUnits="userSpaceOnUse">
+                                    {/* Rieles horizontal superior e inferior */}
+                                    <path d="M0 5H28 M0 43H28" stroke="currentColor" strokeWidth="0.75" fill="none" />
+                                    {/* Barras verticales del balcón */}
+                                    <path d="M0 0V48 M14 0V48" stroke="currentColor" strokeWidth="0.85" fill="none" />
+                                    {/* Arcos superiores e inferiores */}
+                                    <path
+                                        d="M0 14 Q7 6 14 14 Q21 6 28 14 M0 34 Q7 42 14 34 Q21 42 28 34"
+                                        stroke="currentColor"
+                                        strokeWidth="0.85"
+                                        fill="none"
+                                    />
+                                    {/* Medallones ovalados de forja en las barras */}
+                                    <ellipse cx="14" cy="24" rx="4.2" ry="6.8" stroke="currentColor" strokeWidth="0.85" fill="none" />
+                                    <ellipse cx="0" cy="24" rx="4.2" ry="6.8" stroke="currentColor" strokeWidth="0.85" fill="none" />
+                                    <ellipse cx="28" cy="24" rx="4.2" ry="6.8" stroke="currentColor" strokeWidth="0.85" fill="none" />
+                                    {/* Remaches centrales */}
+                                    <circle cx="14" cy="24" r="1.1" fill="currentColor" />
+                                    <circle cx="0" cy="24" r="1.1" fill="currentColor" />
+                                    <circle cx="28" cy="24" r="1.1" fill="currentColor" />
+                                </pattern>
+                            </defs>
+                            <rect width="100%" height="100%" fill={`url(#${patternId})`} />
+                        </svg>
 
                         <div
-                            className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center font-bold text-xs shrink-0 relative z-10 shadow-2xs"
-                            title={userName}
+                            className={`w-8 h-8 rounded-lg border flex items-center justify-center font-bold text-xs shrink-0 relative z-10 ${roleMeta.borderClass} ${roleMeta.textClass} ${
+                                isCollapsed ? roleMeta.bgClass : "bg-card/85"
+                            }`}
+                            title={`${userName} — ${roleMeta.label}`}
                         >
                             {userName.charAt(0).toUpperCase()}
+                            {isCollapsed && (
+                                <span
+                                    className={`hidden lg:block w-2 h-2 rounded-full absolute -bottom-0.5 -right-0.5 ring-1 ring-white ${roleMeta.dotClass}`}
+                                />
+                            )}
                         </div>
                         <div className={`flex flex-col min-w-0 transition-opacity duration-200 relative z-10 ${isCollapsed ? "lg:hidden" : ""}`}>
                             <span className="text-xs font-semibold text-foreground truncate">
                                 {userName}
                             </span>
                             <div className="flex items-center gap-1.5 mt-0.5">
-                                <span className={`w-1.5 h-1.5 rounded-full ${roleMeta.dotClass} shrink-0 animate-pulse`} />
-                                <span className="text-[10px] text-muted-foreground font-medium truncate">
+                                <span className={`w-1.5 h-1.5 rounded-full ${roleMeta.dotClass} shrink-0`} />
+                                <span className={`text-[10px] font-semibold truncate ${roleMeta.textClass}`}>
                                     {roleMeta.label}
                                 </span>
                             </div>

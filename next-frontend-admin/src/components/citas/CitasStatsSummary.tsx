@@ -20,61 +20,82 @@ export function CitasStatsSummary({
     onSelectStatus,
 }: CitasStatsSummaryProps) {
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 divide-x divide-border border-b border-border rounded-t-2xl overflow-hidden bg-card">
             <button
                 type="button"
                 onClick={() => onSelectStatus("all")}
-                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer ${
+                className={`relative text-left px-4 sm:px-5 py-3 transition-colors cursor-pointer ${
                     selectedStatus === "all"
-                        ? "bg-card border-primary ring-1 ring-primary/25 shadow-xs"
-                        : "bg-card border-border hover:border-border-strong"
+                        ? "bg-surface-subtle/80"
+                        : "hover:bg-surface-subtle/40"
                 }`}
             >
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
-                    Total Registradas
-                </span>
-                <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-2xl font-bold text-foreground">{stats.total}</span>
-                    <span className="text-[11px] font-medium text-foreground-muted">Histórico</span>
+                {selectedStatus === "all" && (
+                    <span className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />
+                )}
+                <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground truncate">
+                        Total
+                    </span>
+                    <span className="text-[11px] font-medium text-muted-subtle hidden sm:inline">
+                        Histórico
+                    </span>
                 </div>
+                <p className="text-lg sm:text-xl font-bold text-foreground font-mono mt-0.5 leading-tight">
+                    {stats.total}
+                </p>
             </button>
 
             <button
                 type="button"
                 onClick={() => onSelectStatus("ACTIVE")}
-                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer ${
+                className={`relative text-left px-4 sm:px-5 py-3 transition-colors cursor-pointer ${
                     selectedStatus === "ACTIVE"
-                        ? "bg-accent/40 border-primary ring-1 ring-primary/25 shadow-xs"
-                        : "bg-card border-border hover:border-border-strong"
+                        ? "bg-accent/45"
+                        : "hover:bg-surface-subtle/40"
                 }`}
             >
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                    Confirmadas
-                </span>
-                <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-2xl font-bold text-foreground">{stats.active}</span>
-                    <span className="text-[11px] font-medium text-primary">Vigentes</span>
+                {selectedStatus === "ACTIVE" && (
+                    <span className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />
+                )}
+                <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5 truncate">
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                        <span className="truncate">Confirmadas</span>
+                    </span>
+                    <span className="text-[11px] font-medium text-primary/80 hidden sm:inline">
+                        Vigentes
+                    </span>
                 </div>
+                <p className="text-lg sm:text-xl font-bold text-foreground font-mono mt-0.5 leading-tight">
+                    {stats.active}
+                </p>
             </button>
 
             <button
                 type="button"
                 onClick={() => onSelectStatus("COMPLETED")}
-                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer ${
+                className={`relative text-left px-4 sm:px-5 py-3 transition-colors cursor-pointer ${
                     selectedStatus === "COMPLETED"
-                        ? "bg-info-bg/60 border-info-dot ring-1 ring-info-dot/30 shadow-xs"
-                        : "bg-card border-border hover:border-border-strong"
+                        ? "bg-info-bg/60"
+                        : "hover:bg-surface-subtle/40"
                 }`}
             >
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-info flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-info-dot" />
-                    Finalizadas
-                </span>
-                <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-2xl font-bold text-foreground">{stats.completed}</span>
-                    <span className="text-[11px] font-medium text-info">Concluidas</span>
+                {selectedStatus === "COMPLETED" && (
+                    <span className="absolute inset-x-0 bottom-0 h-0.5 bg-info-dot" />
+                )}
+                <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-info flex items-center gap-1.5 truncate">
+                        <span className="w-1.5 h-1.5 rounded-full bg-info-dot shrink-0" />
+                        <span className="truncate">Finalizadas</span>
+                    </span>
+                    <span className="text-[11px] font-medium text-info/80 hidden sm:inline">
+                        Concluidas
+                    </span>
                 </div>
+                <p className="text-lg sm:text-xl font-bold text-foreground font-mono mt-0.5 leading-tight">
+                    {stats.completed}
+                </p>
             </button>
         </div>
     );

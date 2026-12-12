@@ -25,6 +25,7 @@ import { AppointmentService, Appointment, AppointmentParticipant } from "@/servi
 import { UserAppointment, UserDetail } from "@/services/user.service";
 import { AdminUser } from "@/services/auth.service";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
+import { parseMotivoCita } from "@/lib/motivos-cita";
 import { CitaDetallePDF } from "./CitaDetallePDF";
 import { ManageParticipantsSheet } from "./ManageParticipantsSheet";
 
@@ -77,6 +78,7 @@ export function CitaDetalleFullscreenView<
     const rawTime = String(appt.startTime || appt.hora_inicio || "08:00");
     const status = appt.status || appt.estado || "activa";
     const subject = appt.subject || appt.materia || "Atención Presencial UGD";
+    const parsedSubject = parseMotivoCita(subject);
     const repName =
         appt.representative ||
         appt.representative_nombre ||
@@ -271,13 +273,24 @@ export function CitaDetalleFullscreenView<
                     {/* COLUMNA PRINCIPAL (8/12): MOTIVO + ACUERDOS Y NOTAS */}
                     <div className="lg:col-span-8 p-5 sm:p-8 flex flex-col gap-7">
                         {/* Motivo del Turno */}
-                        <div className="space-y-1.5 pb-6 border-b border-border-subtle">
+                        <div className="space-y-2 pb-6 border-b border-border-subtle">
                             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-subtle block">
                                 Motivo o Trámite Registrado
                             </span>
-                            <p className="text-base sm:text-lg font-semibold text-foreground leading-snug">
-                                {subject}
-                            </p>
+                            {parsedSubject.hasCategoria && parsedSubject.categoria ? (
+                                <div className="space-y-1.5">
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-accent text-accent-foreground border border-border-strong">
+                                        {parsedSubject.categoria}
+                                    </span>
+                                    <p className="text-base sm:text-lg font-semibold text-foreground leading-snug">
+                                        {parsedSubject.detalle}
+                                    </p>
+                                </div>
+                            ) : (
+                                <p className="text-base sm:text-lg font-semibold text-foreground leading-snug">
+                                    {parsedSubject.detalle || subject}
+                                </p>
+                            )}
                         </div>
 
                         {/* Conclusiones y Acuerdos */}

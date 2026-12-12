@@ -222,7 +222,7 @@ export default function AjustesPage() {
                 }
                 case "audit_excel": {
                     const snapshot = await SettingsService.getSystemAuditSnapshot(adminPassword);
-                    exportSystemAuditExcel(snapshot);
+                    await exportSystemAuditExcel(snapshot);
                     toast.success("Libro Excel (.xlsx) de auditoría generado correctamente");
                     break;
                 }

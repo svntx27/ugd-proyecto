@@ -5,6 +5,7 @@ import {
     Download,
     ChevronDown,
     FileSpreadsheet,
+    TableProperties,
     FileText,
     FileType,
     Loader2,
@@ -12,6 +13,7 @@ import {
 import {
     REPORT_EXPORT_FORMATS,
     type ExportFormatId,
+    type ExportFormatOption,
 } from "@/lib/exporters";
 
 export interface ReportExportDropdownProps {
@@ -19,13 +21,16 @@ export interface ReportExportDropdownProps {
     disabled?: boolean;
     exportingFormat: ExportFormatId | null;
     onExport: (format: ExportFormatId) => void;
+    formats?: ExportFormatOption[];
     className?: string;
 }
 
 function getFormatIcon(id: ExportFormatId) {
     switch (id) {
-        case "xls":
+        case "xlsx":
             return FileSpreadsheet;
+        case "xlsx-padron":
+            return TableProperties;
         case "csv":
             return FileType;
         case "pdf":
@@ -35,8 +40,10 @@ function getFormatIcon(id: ExportFormatId) {
 
 function getFormatAccentClass(id: ExportFormatId): string {
     switch (id) {
-        case "xls":
+        case "xlsx":
             return "bg-success-bg text-success border-success-border";
+        case "xlsx-padron":
+            return "bg-gold-light text-gold border-gold-border";
         case "csv":
             return "bg-surface-subtle text-primary border-border";
         case "pdf":
@@ -49,6 +56,7 @@ export function ReportExportDropdown({
     disabled = false,
     exportingFormat,
     onExport,
+    formats = REPORT_EXPORT_FORMATS,
     className = "",
 }: ReportExportDropdownProps) {
     const [isOpen, setIsOpen] = useState(false);
@@ -133,7 +141,7 @@ export function ReportExportDropdown({
                     </div>
 
                     <div className="space-y-1">
-                        {REPORT_EXPORT_FORMATS.map((fmt) => {
+                        {formats.map((fmt) => {
                             const Icon = getFormatIcon(fmt.id);
                             const accentClass = getFormatAccentClass(fmt.id);
                             return (

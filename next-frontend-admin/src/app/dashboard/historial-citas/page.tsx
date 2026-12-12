@@ -11,6 +11,12 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
+import { getRepresentativeRoleMeta } from "@/lib/role-badge.helper";
+import {
+    CATEGORIAS_CATALOGO_OFICIAL,
+    CATEGORIA_HISTORICA_LABEL,
+    obtenerCategoriaFiltroMotivo,
+} from "@/lib/motivos-cita";
 import { resolvePdfSigner } from "@/lib/pdf-signer.helper";
 import {
     exportAppointmentsReport,
@@ -72,6 +78,7 @@ export default function HistorialCitasPage() {
     const [search, setSearch] = useState("");
     const [selectedRepId, setSelectedRepId] = useState<string>("all");
     const [selectedStatus, setSelectedStatus] = useState<string>("all");
+    const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
     // Subfiltros por fecha, horario y ordenamiento
     const [datePreset, setDatePreset] = useState<DatePreset>("all");
@@ -79,7 +86,7 @@ export default function HistorialCitasPage() {
     const [dateTo, setDateTo] = useState<string>("");
     const [selectedTimeFilter, setSelectedTimeFilter] = useState<string>("all");
     const [sortOrder, setSortOrder] = useState<SortOrder>("date_desc");
-    const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(true);
+    const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
 
     // Paginación
     const [currentPage, setCurrentPage] = useState<number>(1);
@@ -93,14 +100,23 @@ export default function HistorialCitasPage() {
     const [submitting, setSubmitting] = useState(false);
     const [exportingFormat, setExportingFormat] = useState<ExportFormatId | null>(null);
 
+    const representativesById = useMemo(() => {
+        const map = new Map<string, Representative>();
+        representatives.forEach((rep) => map.set(String(rep.id), rep));
+        return map;
+    }, [representatives]);
+
     const repOptions = useMemo(() => [
         { value: "all", label: "Todos los Representantes", dotClass: "bg-primary" },
-        ...representatives.map((rep) => ({
-            value: rep.id.toString(),
-            label: rep.nombre,
-            sublabel: rep.title || "Personal UGD",
-            dotClass: "bg-primary",
-        })),
+        ...representatives.map((rep) => {
+            const roleMeta = getRepresentativeRoleMeta(rep);
+            return {
+                value: rep.id.toString(),
+                label: rep.nombre,
+                sublabel: rep.title || roleMeta.label,
+                dotClass: roleMeta.dotClass,
+            };
+        }),
     ], [representatives]);
 
     const statusOptions = [
@@ -108,6 +124,43 @@ export default function HistorialCitasPage() {
         { value: "ACTIVE", label: "Confirmadas", dotClass: "bg-primary" },
         { value: "COMPLETED", label: "Finalizadas", dotClass: "bg-info-dot" },
     ];
+
+    const categoryOptions = useMemo(() => {
+        const counts = new Map<string, number>();
+        appointments.forEach((app) => {
+            const cat = obtenerCategoriaFiltroMotivo(app.materia);
+            counts.set(cat, (counts.get(cat) || 0) + 1);
+        });
+
+        const orderedNames: string[] = [...CATEGORIAS_CATALOGO_OFICIAL];
+        counts.forEach((_count, name) => {
+            if (!orderedNames.includes(name) && name !== CATEGORIA_HISTORICA_LABEL) {
+                orderedNames.push(name);
+            }
+        });
+        if (counts.has(CATEGORIA_HISTORICA_LABEL)) {
+            orderedNames.push(CATEGORIA_HISTORICA_LABEL);
+        }
+
+        return [
+            {
+                value: "all",
+                label: "Todas las Categorías",
+                sublabel: `${appointments.length} ${appointments.length === 1 ? "cita" : "citas"}`,
+                dotClass: "bg-primary",
+            },
+            ...orderedNames.map((name) => {
+                const count = counts.get(name) || 0;
+                const isHistoric = name === CATEGORIA_HISTORICA_LABEL;
+                return {
+                    value: name,
+                    label: name,
+                    sublabel: `${count} ${count === 1 ? "cita" : "citas"}`,
+                    dotClass: isHistoric ? "bg-muted-foreground" : count > 0 ? "bg-primary" : "bg-border-strong",
+                };
+            }),
+        ];
+    }, [appointments]);
 
     const timeSlots = useMemo(() => {
         return generateTimeSlots(
@@ -169,11 +222,12 @@ export default function HistorialCitasPage() {
         if (search.trim()) count++;
         if (selectedRepId !== "all") count++;
         if (selectedStatus !== "all") count++;
+        if (selectedCategory !== "all") count++;
         if (datePreset !== "all" || dateFrom || dateTo) count++;
         if (selectedTimeFilter !== "all") count++;
         if (sortOrder !== "date_desc") count++;
         return count;
-    }, [search, selectedRepId, selectedStatus, datePreset, dateFrom, dateTo, selectedTimeFilter, sortOrder]);
+    }, [search, selectedRepId, selectedStatus, selectedCategory, datePreset, dateFrom, dateTo, selectedTimeFilter, sortOrder]);
 
     const fetchData = useCallback(async (isRefresh = false) => {
         if (isRefresh) setIsRefreshing(true);
@@ -271,6 +325,7 @@ export default function HistorialCitasPage() {
         setSearch("");
         setSelectedRepId("all");
         setSelectedStatus("all");
+        setSelectedCategory("all");
         setDatePreset("all");
         setDateFrom("");
         setDateTo("");
@@ -315,6 +370,9 @@ export default function HistorialCitasPage() {
             const statusMeta = getAppointmentStatusMeta(app.estado);
             const matchesStatus = selectedStatus === "all" || statusMeta.code === selectedStatus;
 
+            const appCategory = obtenerCategoriaFiltroMotivo(app.materia);
+            const matchesCategory = selectedCategory === "all" || appCategory === selectedCategory;
+
             const appDate = getNormalizedDate(app.fecha);
             const matchesDateFrom = !dateFrom || appDate >= dateFrom;
             const matchesDateTo = !dateTo || appDate <= dateTo;
@@ -333,6 +391,7 @@ export default function HistorialCitasPage() {
                 matchesSearch &&
                 matchesRep &&
                 matchesStatus &&
+                matchesCategory &&
                 matchesDateFrom &&
                 matchesDateTo &&
                 matchesTime
@@ -354,7 +413,7 @@ export default function HistorialCitasPage() {
             }
             return a.id - b.id;
         });
-    }, [appointments, search, selectedRepId, selectedStatus, dateFrom, dateTo, selectedTimeFilter, sortOrder]);
+    }, [appointments, search, selectedRepId, selectedStatus, selectedCategory, dateFrom, dateTo, selectedTimeFilter, sortOrder, scheduleConfig.startHour, scheduleConfig.endHour]);
 
     // Cálculos de paginación
     const totalItems = filteredAppointments.length;
@@ -402,6 +461,9 @@ export default function HistorialCitasPage() {
             const st = statusOptions.find((s) => s.value === selectedStatus);
             items.push(`Estado: ${st?.label || selectedStatus}`);
         }
+        if (selectedCategory !== "all") {
+            items.push(`Categoría de trámite: ${selectedCategory}`);
+        }
         if (dateFrom || dateTo) {
             items.push(`Período: ${dateFrom || "Inicio"} al ${dateTo || "Actualidad"}`);
         }
@@ -410,7 +472,7 @@ export default function HistorialCitasPage() {
             items.push(`Horario: ${tf?.label || selectedTimeFilter}`);
         }
         return items;
-    }, [search, selectedRepId, selectedStatus, dateFrom, dateTo, selectedTimeFilter, representatives, timeFilterOptions]);
+    }, [search, selectedRepId, selectedStatus, selectedCategory, dateFrom, dateTo, selectedTimeFilter, representatives, timeFilterOptions]);
 
     // Exportar auditoría de citas en Excel 97-2003 (.xls), CSV (.csv) o PDF oficial (.pdf)
     const handleExport = async (format: ExportFormatId) => {
@@ -534,11 +596,11 @@ export default function HistorialCitasPage() {
 
     return (
         <div className="space-y-5 pb-12">
-            {/* Encabezado */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-card p-5 sm:p-6 rounded-3xl border border-border shadow-xs">
-                <div className="flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-2xl bg-gold-light border border-gold-border text-gold-text shadow-2xs shrink-0">
-                        <History className="w-6 h-6 text-gold" />
+            {/* Cabecera limpia directamente sobre el fondo del dashboard */}
+            <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pt-1">
+                <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-gold-light border border-gold-border text-gold-text shrink-0">
+                        <History className="w-5 h-5 text-gold" />
                     </div>
                     <div>
                         <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
@@ -555,7 +617,7 @@ export default function HistorialCitasPage() {
                         variant="outline"
                         onClick={() => fetchData(true)}
                         disabled={isRefreshing}
-                        className="rounded-xl border-border bg-white hover:bg-surface-hover text-foreground-soft hover:text-foreground text-xs font-semibold h-9 px-3.5 gap-1.5 cursor-pointer shadow-2xs"
+                        className="rounded-xl border-border bg-card hover:bg-surface-hover text-foreground-soft hover:text-foreground text-xs font-semibold h-9 px-3.5 gap-1.5 cursor-pointer"
                     >
                         <RefreshCw className={`w-3.5 h-3.5 text-primary ${isRefreshing ? "animate-spin" : ""}`} />
                         <span>Actualizar</span>
@@ -568,86 +630,96 @@ export default function HistorialCitasPage() {
                         onExport={handleExport}
                     />
                 </div>
+            </header>
+
+            {/* Contenedor Único: Métricas + Filtros + Tabla + Paginación */}
+            <div className="bg-card border border-border rounded-2xl">
+                {/* Franja de Resumen Rápido (Interactiva por Estado) */}
+                <CitasStatsSummary
+                    stats={summaryStats}
+                    selectedStatus={selectedStatus}
+                    onSelectStatus={(status) => {
+                        setSelectedStatus(status);
+                        setCurrentPage(1);
+                    }}
+                />
+
+                {/* Barra de Filtros Compacta + Panel Avanzado Desplegable */}
+                <CitasFilterHeader
+                    search={search}
+                    onSearchChange={(val) => {
+                        setSearch(val);
+                        setCurrentPage(1);
+                    }}
+                    selectedRepId={selectedRepId}
+                    onRepChange={(val) => {
+                        setSelectedRepId(val);
+                        setCurrentPage(1);
+                    }}
+                    repOptions={repOptions}
+                    selectedStatus={selectedStatus}
+                    onStatusChange={(val) => {
+                        setSelectedStatus(val);
+                        setCurrentPage(1);
+                    }}
+                    statusOptions={statusOptions}
+                    selectedCategory={selectedCategory}
+                    onCategoryChange={(val) => {
+                        setSelectedCategory(val);
+                        setCurrentPage(1);
+                    }}
+                    categoryOptions={categoryOptions}
+                    showAdvancedFilters={showAdvancedFilters}
+                    onToggleAdvancedFilters={() => setShowAdvancedFilters((prev) => !prev)}
+                    datePreset={datePreset}
+                    onApplyDatePreset={applyDatePreset}
+                    dateFrom={dateFrom}
+                    onDateFromChange={handleDateFromChange}
+                    dateTo={dateTo}
+                    onDateToChange={handleDateToChange}
+                    selectedTimeFilter={selectedTimeFilter}
+                    onTimeFilterChange={(val) => {
+                        setSelectedTimeFilter(val);
+                        setCurrentPage(1);
+                    }}
+                    timeFilterOptions={timeFilterOptions}
+                    sortOrder={sortOrder}
+                    onSortOrderChange={(val) => {
+                        setSortOrder(val);
+                        setCurrentPage(1);
+                    }}
+                    sortOptions={sortOptions}
+                    activeFiltersCount={activeFiltersCount}
+                    onClearAllFilters={clearAllFilters}
+                />
+
+                {/* Tabla sin scroll horizontal en escritorio + Pie unificado */}
+                <CitasHistoryTable
+                    loading={loading}
+                    appointments={appointments}
+                    totalItems={totalItems}
+                    activeFiltersCount={activeFiltersCount}
+                    paginatedAppointments={paginatedAppointments}
+                    visibleRangeStart={visibleRangeStart}
+                    visibleRangeEnd={visibleRangeEnd}
+                    pageSize={pageSize}
+                    pageSizeOptions={pageSizeOptions}
+                    onPageSizeChange={(size) => {
+                        setPageSize(size);
+                        setCurrentPage(1);
+                    }}
+                    safeCurrentPage={safeCurrentPage}
+                    totalPages={totalPages}
+                    paginationNumbers={paginationNumbers}
+                    onPageChange={setCurrentPage}
+                    onViewAppointment={setViewingAppointment}
+                    onRescheduleAppointment={(app) => setRescheduleAppointment(app)}
+                    onCancelAppointment={(app) => setCancelAppointmentObj(app)}
+                    getNormalizedDate={getNormalizedDate}
+                    getNormalizedTime={getNormalizedTime}
+                    representativesById={representativesById}
+                />
             </div>
-
-            {/* Tarjetas de Resumen Rápido (Interactivas por Estado) */}
-            <CitasStatsSummary
-                stats={summaryStats}
-                selectedStatus={selectedStatus}
-                onSelectStatus={(status) => {
-                    setSelectedStatus(status);
-                    setCurrentPage(1);
-                }}
-            />
-
-            {/* Panel de Filtros y Subfiltros Administrativos */}
-            <CitasFilterHeader
-                search={search}
-                onSearchChange={(val) => {
-                    setSearch(val);
-                    setCurrentPage(1);
-                }}
-                selectedRepId={selectedRepId}
-                onRepChange={(val) => {
-                    setSelectedRepId(val);
-                    setCurrentPage(1);
-                }}
-                repOptions={repOptions}
-                selectedStatus={selectedStatus}
-                onStatusChange={(val) => {
-                    setSelectedStatus(val);
-                    setCurrentPage(1);
-                }}
-                statusOptions={statusOptions}
-                showAdvancedFilters={showAdvancedFilters}
-                onToggleAdvancedFilters={() => setShowAdvancedFilters((prev) => !prev)}
-                datePreset={datePreset}
-                onApplyDatePreset={applyDatePreset}
-                dateFrom={dateFrom}
-                onDateFromChange={handleDateFromChange}
-                dateTo={dateTo}
-                onDateToChange={handleDateToChange}
-                selectedTimeFilter={selectedTimeFilter}
-                onTimeFilterChange={(val) => {
-                    setSelectedTimeFilter(val);
-                    setCurrentPage(1);
-                }}
-                timeFilterOptions={timeFilterOptions}
-                sortOrder={sortOrder}
-                onSortOrderChange={(val) => {
-                    setSortOrder(val);
-                    setCurrentPage(1);
-                }}
-                sortOptions={sortOptions}
-                activeFiltersCount={activeFiltersCount}
-                onClearAllFilters={clearAllFilters}
-            />
-
-            {/* Tabla con Control Vertical y Paginación */}
-            <CitasHistoryTable
-                loading={loading}
-                appointments={appointments}
-                totalItems={totalItems}
-                activeFiltersCount={activeFiltersCount}
-                paginatedAppointments={paginatedAppointments}
-                visibleRangeStart={visibleRangeStart}
-                visibleRangeEnd={visibleRangeEnd}
-                pageSize={pageSize}
-                pageSizeOptions={pageSizeOptions}
-                onPageSizeChange={(size) => {
-                    setPageSize(size);
-                    setCurrentPage(1);
-                }}
-                safeCurrentPage={safeCurrentPage}
-                totalPages={totalPages}
-                paginationNumbers={paginationNumbers}
-                onPageChange={setCurrentPage}
-                onViewAppointment={setViewingAppointment}
-                onRescheduleAppointment={(app) => setRescheduleAppointment(app)}
-                onCancelAppointment={(app) => setCancelAppointmentObj(app)}
-                getNormalizedDate={getNormalizedDate}
-                getNormalizedTime={getNormalizedTime}
-            />
 
             {/* Modal Ficha de Cita */}
             <ViewAppointmentModal

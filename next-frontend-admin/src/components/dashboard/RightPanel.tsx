@@ -6,6 +6,14 @@ import { AuthService } from "@/services/auth.service";
 import { UserCheck, CalendarCheck, ChevronLeft, ChevronRight, Clock, Plus, Calendar, CheckCircle2 } from "lucide-react";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
 import { CompactPagination } from "@/components/ui/compact-pagination";
+import { parseMotivoCita } from "@/lib/motivos-cita";
+import {
+    getAppointmentRoleMeta,
+    getRepresentativeRoleMeta,
+    RoleMeta,
+} from "@/lib/role-badge.helper";
+
+const ROLE_DOT_ORDER = ["DIRECTOR", "ANALISTA_PROCESOS", "ANALISTA_TECNICO", "DESARROLLADOR"];
 
 const PERIOD_PAGE_SIZE = 4;
 
@@ -106,17 +114,47 @@ export function RightPanel({
         };
     });
 
-    // Fechas que tienen citas en el mes visualizado
-    const datesWithAppointments = useMemo(() => {
-        const set = new Set<string>();
-        reservations.forEach(r => {
-            if (r.fecha) {
-                const dateKey = String(r.fecha).split('T')[0];
-                set.add(dateKey);
+    const representativesById = useMemo(() => {
+        const map = new Map<string, Representative>();
+        labs.forEach((rep) => map.set(String(rep.id), rep));
+        return map;
+    }, [labs]);
+
+    // Roles únicos con citas por fecha (dinámico según el filtro de representante activo)
+    const dateRoleMetasMap = useMemo(() => {
+        const map = new Map<string, Map<string, RoleMeta>>();
+        reservations.forEach((r) => {
+            if (!r.fecha) return;
+            if (selectedRepId !== "all" && String(r.representative_id || r.lab_id) !== selectedRepId) {
+                return;
+            }
+            const dateKey = String(r.fecha).split("T")[0];
+            const roleMeta = getAppointmentRoleMeta(r, representativesById);
+            let rolesForDay = map.get(dateKey);
+            if (!rolesForDay) {
+                rolesForDay = new Map<string, RoleMeta>();
+                map.set(dateKey, rolesForDay);
+            }
+            if (!rolesForDay.has(roleMeta.code)) {
+                rolesForDay.set(roleMeta.code, roleMeta);
             }
         });
-        return set;
-    }, [reservations]);
+
+        const result = new Map<string, RoleMeta[]>();
+        map.forEach((rolesMap, dateKey) => {
+            const sorted = Array.from(rolesMap.values())
+                .sort((a, b) => {
+                    const idxA = ROLE_DOT_ORDER.indexOf(a.code);
+                    const idxB = ROLE_DOT_ORDER.indexOf(b.code);
+                    const rankA = idxA === -1 ? 99 : idxA;
+                    const rankB = idxB === -1 ? 99 : idxB;
+                    return rankA - rankB;
+                })
+                .slice(0, 4);
+            result.set(dateKey, sorted);
+        });
+        return result;
+    }, [reservations, selectedRepId, representativesById]);
 
     // Citas filtradas del mes activo
     const currentMonthReservations = useMemo(() => {
@@ -162,36 +200,38 @@ export function RightPanel({
     };
 
     return (
-        <div className="w-full xl:w-80 flex flex-col gap-5 overflow-y-auto no-scrollbar shrink-0 pb-4">
-            {/* 1. Mini Calendar Card con navegación y puntos de eventos */}
-            <div className="bg-card rounded-3xl p-5 border border-border shadow-xs">
-                <div className="flex justify-between items-center mb-3 pb-2.5 border-b border-border-subtle">
-                    <div className="flex items-center gap-1.5">
+        <aside className="w-full lg:w-80 xl:w-[336px] shrink-0 border-t lg:border-t-0 lg:border-l border-border bg-surface-subtle/25 flex flex-col divide-y divide-border overflow-y-auto no-scrollbar">
+            {/* 1. Minicalendario dinámico por rol */}
+            <section className="p-4">
+                <div className="flex justify-between items-center mb-3">
+                    <div className="flex items-center gap-1">
                         <button
+                            type="button"
                             onClick={handlePrevMonth}
-                            className="p-1 hover:bg-surface-hover rounded-lg text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                            className="p-1 hover:bg-surface-hover rounded-md text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                             title="Mes anterior"
                         >
                             <ChevronLeft className="w-4 h-4" />
                         </button>
-                        <h3 className="font-serif font-bold text-foreground text-sm capitalize">
+                        <h3 className="font-serif font-bold text-foreground text-sm capitalize px-1">
                             {monthNames[month]} {year}
                         </h3>
                         <button
+                            type="button"
                             onClick={handleNextMonth}
-                            className="p-1 hover:bg-surface-hover rounded-lg text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                            className="p-1 hover:bg-surface-hover rounded-md text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                             title="Mes siguiente"
                         >
                             <ChevronRight className="w-4 h-4" />
                         </button>
                     </div>
 
-                    <span className="text-[10px] font-semibold text-accent-foreground bg-accent px-2 py-0.5 rounded-full border border-border-strong">
-                        {currentMonthReservations.length} citas
+                    <span className="text-[11px] font-medium text-foreground-muted">
+                        {currentMonthReservations.length} {currentMonthReservations.length === 1 ? "cita" : "citas"}
                     </span>
                 </div>
 
-                <div className="grid grid-cols-7 gap-y-1.5 text-center text-xs">
+                <div className="grid grid-cols-7 gap-y-1 text-center text-xs">
                     {days.map(d => (
                         <div key={d} className="text-muted-subtle font-bold text-[10px] uppercase py-1 select-none">
                             {d}
@@ -209,100 +249,137 @@ export function RightPanel({
                             year === currentViewDate.getFullYear();
 
                         const dateKey = `${item.dateObj.getFullYear()}-${String(item.dateObj.getMonth() + 1).padStart(2, '0')}-${String(item.day).padStart(2, '0')}`;
-                        const hasAppointments = datesWithAppointments.has(dateKey);
+                        const dayRoleMetas = dateRoleMetasMap.get(dateKey) || [];
 
                         return (
                             <button
                                 key={i}
+                                type="button"
                                 onClick={() => handleMiniDayClick(item.dateObj)}
-                                className={`flex flex-col justify-center items-center w-8 h-8 mx-auto rounded-xl text-xs transition-all relative cursor-pointer
+                                title={
+                                    dayRoleMetas.length > 0
+                                        ? `Citas: ${dayRoleMetas.map((rm) => rm.shortLabel).join(", ")}`
+                                        : undefined
+                                }
+                                className={`flex flex-col justify-center items-center w-8 h-9 mx-auto rounded-lg text-xs transition-colors relative cursor-pointer
                                     ${isTodayDate
-                                        ? 'bg-primary text-white font-bold shadow-xs'
+                                        ? 'bg-primary text-white font-bold'
                                         : isSelectedDate
-                                        ? 'bg-accent text-foreground font-bold border border-border-strong'
+                                        ? 'bg-accent text-foreground font-bold'
                                         : item.type === 'current'
                                         ? 'text-foreground-soft hover:bg-surface-hover font-medium'
-                                        : 'text-muted-subtle/60 hover:bg-surface-subtle'
+                                        : 'text-muted-subtle/50 hover:bg-surface-hover/50'
                                     }
                                 `}
                             >
-                                <span>{item.day}</span>
-                                {hasAppointments && !isTodayDate && (
-                                    <span className="w-1 h-1 rounded-full bg-primary absolute bottom-1" />
-                                )}
+                                <span className="leading-none">{item.day}</span>
+                                <span className="flex items-center justify-center gap-0.5 mt-1 h-1.5">
+                                    {dayRoleMetas.map((roleMeta) => (
+                                        <span
+                                            key={roleMeta.code}
+                                            className={`w-1.5 h-1.5 rounded-full ${roleMeta.dotClass} ${
+                                                isTodayDate
+                                                    ? "ring-1 ring-white/55"
+                                                    : isSelectedDate
+                                                    ? "ring-1 ring-white/75"
+                                                    : ""
+                                            }`}
+                                        />
+                                    ))}
+                                </span>
                             </button>
                         );
                     })}
                 </div>
-            </div>
+            </section>
 
-            {/* 2. Equipo UGD & Filtro Rápido */}
-            <div className="bg-card rounded-3xl p-5 border border-border shadow-xs space-y-3.5">
-                <div className="flex justify-between items-center pb-2 border-b border-border-subtle">
-                    <h3 className="font-bold text-foreground text-sm">Equipo UGD</h3>
-                    <span className="text-xs text-foreground-muted font-mono">{labs.length} representantes</span>
+            {/* 2. Equipo UGD & Filtro Rápido (ítems planos sin bordes) */}
+            <section className="p-4 space-y-2">
+                <div className="flex justify-between items-center px-1">
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Equipo UGD
+                    </h3>
+                    <span className="text-[11px] text-muted-subtle font-mono">
+                        {labs.length}
+                    </span>
                 </div>
 
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-0.5">
                     <button
+                        type="button"
                         onClick={() => setSelectedRepId?.("all")}
-                        className={`flex items-center justify-between p-2.5 rounded-xl border text-xs font-medium transition-all text-left cursor-pointer ${
+                        className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors text-left cursor-pointer ${
                             selectedRepId === "all"
-                                ? "bg-accent text-foreground border-border-strong shadow-2xs font-semibold"
-                                : "bg-card text-foreground-muted border-border hover:bg-surface-hover"
+                                ? "bg-accent/70 text-foreground font-semibold"
+                                : "text-foreground-muted hover:bg-surface-hover/70 hover:text-foreground font-medium"
                         }`}
                     >
-                        <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-lg bg-card border border-border-strong flex items-center justify-center text-role-dev font-bold text-[10px]">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-6 h-6 rounded-md bg-surface-hover flex items-center justify-center text-foreground-soft font-bold text-[9px] shrink-0">
                                 ALL
-                            </div>
-                            <span>Todos los Representantes</span>
+                            </span>
+                            <span className="truncate">Todos los Representantes</span>
                         </div>
-                        <span className="text-[11px] font-mono font-bold">{reservations.length}</span>
+                        <span className="text-[11px] font-mono font-semibold text-foreground-muted shrink-0 ml-2">
+                            {reservations.length}
+                        </span>
                     </button>
 
                     {labs.map((rep) => {
                         const repCount = reservations.filter(r => String(r.representative_id || r.lab_id) === String(rep.id)).length;
                         const isSelected = selectedRepId === String(rep.id);
+                        const roleMeta = getRepresentativeRoleMeta(rep);
 
                         return (
                             <button
                                 key={rep.id}
+                                type="button"
                                 onClick={() => setSelectedRepId?.(isSelected ? "all" : String(rep.id))}
-                                className={`flex items-center justify-between p-2.5 rounded-xl border text-xs font-medium transition-all text-left cursor-pointer ${
+                                className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors text-left cursor-pointer ${
                                     isSelected
-                                        ? "bg-accent text-foreground border-border-strong shadow-2xs font-semibold"
-                                        : "bg-card text-foreground-muted border-border hover:bg-surface-hover"
+                                        ? "bg-accent/70 text-foreground font-semibold"
+                                        : "text-foreground-muted hover:bg-surface-hover/70 hover:text-foreground font-medium"
                                 }`}
                             >
-                                <div className="flex items-center gap-2 min-w-0">
-                                    <div className="w-7 h-7 rounded-lg bg-role-dev-bg border border-border-strong flex items-center justify-center text-role-dev font-bold text-xs shrink-0">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <div
+                                        className={`w-6 h-6 rounded-md flex items-center justify-center font-bold text-[11px] shrink-0 relative ${roleMeta.bgClass} ${roleMeta.textClass}`}
+                                        title={roleMeta.label}
+                                    >
                                         {rep.nombre.charAt(0).toUpperCase()}
+                                        <span className={`w-2 h-2 rounded-full absolute -bottom-0.5 -right-0.5 ring-1 ring-white ${roleMeta.dotClass}`} />
                                     </div>
-                                    <div className="truncate">
-                                        <p className="truncate text-foreground">{rep.nombre}</p>
-                                        <p className="text-[10px] text-muted-foreground truncate">{rep.title || 'Personal UGD'}</p>
+                                    <div className="min-w-0">
+                                        <p className="truncate text-foreground leading-tight">{rep.nombre}</p>
+                                        <p className="text-[10px] text-muted-foreground truncate leading-tight mt-0.5">
+                                            {rep.title || roleMeta.label}
+                                        </p>
                                     </div>
                                 </div>
-                                <span className="text-[11px] font-mono font-bold text-primary shrink-0 ml-2">
+                                <span className={`text-[11px] font-mono font-semibold shrink-0 ml-2 ${roleMeta.textClass}`}>
                                     {repCount}
                                 </span>
                             </button>
                         );
                     })}
                 </div>
-            </div>
+            </section>
 
-            {/* 3. Citas de la Agenda del Periodo */}
-            <div className="bg-card rounded-3xl p-5 flex flex-col shrink-0 min-h-[220px] border border-border shadow-xs">
-                <div className="flex justify-between items-center mb-3 pb-2 border-b border-border-subtle">
+            {/* 3. Citas de la Agenda del Periodo (ítems planos con barra de rol) */}
+            <section className="p-4 flex-1 flex flex-col min-h-[220px]">
+                <div className="flex justify-between items-center mb-2.5 px-1">
                     <div>
-                        <h3 className="font-bold text-foreground text-sm">Citas del Periodo</h3>
-                        <p className="text-[11px] text-muted-foreground capitalize">{monthNames[month]} {year}</p>
+                        <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                            Citas del Periodo
+                        </h3>
+                        <p className="text-[11px] text-muted-subtle capitalize">
+                            {monthNames[month]} {year}
+                        </p>
                     </div>
                     <button
+                        type="button"
                         onClick={() => onRequestNewAppointment?.()}
-                        className="p-1.5 hover:bg-accent rounded-xl text-primary transition-colors cursor-pointer"
+                        className="p-1.5 hover:bg-surface-hover rounded-lg text-primary transition-colors cursor-pointer"
                         title="Agendar nueva cita"
                     >
                         <Plus className="w-4 h-4" />
@@ -310,15 +387,14 @@ export function RightPanel({
                 </div>
 
                 {currentMonthReservations.length === 0 ? (
-                    <div className="text-center py-10 flex flex-col items-center justify-center space-y-2.5 my-auto">
-                        <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center text-primary">
-                            <Calendar className="w-5 h-5" />
-                        </div>
+                    <div className="text-center py-8 flex flex-col items-center justify-center space-y-2 my-auto">
+                        <Calendar className="w-5 h-5 text-muted-subtle" />
                         <p className="text-xs font-semibold text-foreground">Sin citas en este mes</p>
-                        <p className="text-[11px] text-muted-subtle max-w-[180px]">
-                            No hay citas presenciales agendadas para el periodo actual.
+                        <p className="text-[11px] text-muted-subtle max-w-[190px]">
+                            No hay citas agendadas para el filtro actual.
                         </p>
                         <button
+                            type="button"
                             onClick={() => onRequestNewAppointment?.()}
                             className="text-xs font-semibold text-primary hover:underline pt-1 cursor-pointer"
                         >
@@ -327,39 +403,47 @@ export function RightPanel({
                     </div>
                 ) : (
                     <>
-                        <div className="space-y-2.5">
+                        <div className="flex flex-col divide-y divide-border-subtle">
                             {paginatedMonthReservations.map((res) => {
                                 const dateParsed = parseLocalDate(res.fecha);
                                 const dayNum = dateParsed.getDate();
                                 const monthAbbr = dateParsed.toLocaleDateString('es-ES', { month: 'short' });
                                 const statusMeta = getAppointmentStatusMeta(res.estado);
+                                const roleMeta = getAppointmentRoleMeta(res, representativesById);
+                                const motivo = parseMotivoCita(res.materia);
 
                                 return (
-                                    <div
+                                    <button
                                         key={res.id}
+                                        type="button"
                                         onClick={() => onSelectAppointment?.(res)}
-                                        className="p-3 rounded-2xl bg-card hover:bg-accent/50 border border-border hover:border-border-strong transition-all cursor-pointer shadow-2xs hover:shadow-xs flex items-center justify-between gap-3 group"
+                                        className="w-full py-2.5 px-2 -mx-1 rounded-lg hover:bg-surface-hover/70 transition-colors cursor-pointer flex items-center gap-2.5 text-left group"
                                     >
-                                        <div className="flex items-center gap-2.5 min-w-0">
-                                            <div className={`w-10 h-10 rounded-xl border flex flex-col items-center justify-center text-center shrink-0 ${statusMeta.timeBoxClass}`}>
-                                                <span className={`text-[10px] font-bold leading-tight font-mono ${statusMeta.timeTextClass}`}>{res.hora_inicio}</span>
-                                                <span className="text-[9px] text-foreground-muted uppercase">{dayNum} {monthAbbr}</span>
+                                        <span
+                                            className={`w-1 self-stretch rounded-full shrink-0 ${roleMeta.dotClass}`}
+                                            title={roleMeta.label}
+                                        />
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-[11px] font-mono font-semibold text-foreground-muted">
+                                                    {dayNum} {monthAbbr} · {res.hora_inicio}
+                                                </span>
+                                                <span
+                                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusMeta.dotClass}`}
+                                                    title={statusMeta.label}
+                                                />
                                             </div>
-                                            <div className="min-w-0">
-                                                <h4 className="font-semibold text-xs text-foreground truncate group-hover:text-primary-deep">
-                                                    {res.materia}
-                                                </h4>
-                                                <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                                                    {res.representative_nombre || `UGD ID: ${res.representative_id || res.lab_id}`}
-                                                </p>
-                                            </div>
+                                            <h4
+                                                className="font-semibold text-xs text-foreground truncate group-hover:text-primary-deep mt-0.5"
+                                                title={res.materia}
+                                            >
+                                                {motivo.detalle || res.materia}
+                                            </h4>
+                                            <p className={`text-[11px] truncate mt-0.5 ${roleMeta.textClass}`}>
+                                                {res.representative_nombre || `UGD ID: ${res.representative_id || res.lab_id}`}
+                                            </p>
                                         </div>
-
-                                        <span className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${statusMeta.badgeClass}`}>
-                                            <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
-                                            {statusMeta.label}
-                                        </span>
-                                    </div>
+                                    </button>
                                 );
                             })}
                         </div>
@@ -372,11 +456,11 @@ export function RightPanel({
                                 setPeriodPagination({ scopeKey: periodScopeKey, page: nextPage })
                             }
                             itemLabel="citas"
-                            className="mt-3"
+                            className="mt-3 pt-2"
                         />
                     </>
                 )}
-            </div>
-        </div>
+            </section>
+        </aside>
     );
 }

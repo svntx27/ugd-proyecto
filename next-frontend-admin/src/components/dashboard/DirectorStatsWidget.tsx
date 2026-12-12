@@ -17,66 +17,71 @@ export function DirectorStatsWidget({
     const totalAppointments = appointments.length;
 
     return (
-        <div className="bg-surface-subtle p-6 rounded-3xl border border-border shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
-                <div className="flex items-center gap-3">
-                    <div className="p-3 bg-role-director-bg rounded-2xl border border-role-director-border text-role-director shadow-2xs">
-                        <Award className="w-6 h-6" />
+        <div className="divide-y divide-border">
+            <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2 bg-role-director-bg rounded-xl border border-role-director-border text-role-director shrink-0">
+                        <Award className="w-5 h-5" />
                     </div>
-                    <div>
-                        <h2 className="text-base sm:text-lg font-bold text-foreground">
+                    <div className="min-w-0">
+                        <h2 className="text-sm sm:text-base font-bold text-foreground">
                             Balance Ejecutivo de Gestión UGD
                         </h2>
-                        <p className="text-xs text-muted-foreground mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5 truncate">
                             Supervisión de demanda académica, cobertura de personal y capacidad instalada de atención.
                         </p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <Link
-                        href="/dashboard/calendario"
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-card hover:bg-role-director-bg text-role-director border border-role-director-border shadow-2xs transition-colors"
-                    >
-                        Supervisar Agenda <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                </div>
+                <Link
+                    href="/dashboard/calendario"
+                    className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold bg-role-director-bg hover:bg-role-director-bg-hover text-role-director border border-role-director-border transition-colors shrink-0 self-start sm:self-center"
+                >
+                    <span>Supervisar Agenda</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
             </div>
 
-            {/* Tarjetas de Métricas de Dirección */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs flex items-center justify-between">
+            {/* Franja horizontal de KPIs de Dirección */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border">
+                <div className="px-5 py-3.5 flex items-center justify-between gap-3">
                     <div>
-                        <p className="text-xs text-muted-foreground font-medium">Citas Presenciales Activas</p>
-                        <p className="text-2xl font-bold text-foreground mt-1">{activeAppointments}</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Citas Presenciales Activas
+                        </p>
+                        <p className="text-xl font-bold text-foreground font-mono mt-0.5">{activeAppointments}</p>
                         <p className="text-[11px] text-accent-foreground font-medium flex items-center gap-1 mt-0.5">
                             <TrendingUp className="w-3 h-3" /> En curso institucional
                         </p>
                     </div>
-                    <div className="p-3 bg-role-dev-bg border border-role-dev-border rounded-xl text-role-dev">
-                        <Calendar className="w-6 h-6" />
+                    <div className="p-2 bg-role-dev-bg rounded-lg text-role-dev shrink-0">
+                        <Calendar className="w-4 h-4" />
                     </div>
                 </div>
 
-                <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs flex items-center justify-between">
+                <div className="px-5 py-3.5 flex items-center justify-between gap-3">
                     <div>
-                        <p className="text-xs text-muted-foreground font-medium">Personal de Atención Asignado</p>
-                        <p className="text-2xl font-bold text-foreground mt-1">{representativesCount}</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Personal Asignado
+                        </p>
+                        <p className="text-xl font-bold text-foreground font-mono mt-0.5">{representativesCount}</p>
                         <p className="text-[11px] text-muted-subtle mt-0.5">Representantes en servicio</p>
                     </div>
-                    <div className="p-3 bg-role-process-bg border border-role-process-border rounded-xl text-role-process">
-                        <Users className="w-6 h-6" />
+                    <div className="p-2 bg-role-process-bg rounded-lg text-role-process shrink-0">
+                        <Users className="w-4 h-4" />
                     </div>
                 </div>
 
-                <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs flex items-center justify-between">
+                <div className="px-5 py-3.5 flex items-center justify-between gap-3">
                     <div>
-                        <p className="text-xs text-muted-foreground font-medium">Historial Global de Turnos</p>
-                        <p className="text-2xl font-bold text-foreground mt-1">{totalAppointments}</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Historial Global de Turnos
+                        </p>
+                        <p className="text-xl font-bold text-foreground font-mono mt-0.5">{totalAppointments}</p>
                         <p className="text-[11px] text-role-director font-medium mt-0.5">Registros consolidados</p>
                     </div>
-                    <div className="p-3 bg-role-director-bg border border-role-director-border rounded-xl text-role-director">
-                        <ShieldCheck className="w-6 h-6" />
+                    <div className="p-2 bg-role-director-bg rounded-lg text-role-director shrink-0">
+                        <ShieldCheck className="w-4 h-4" />
                     </div>
                 </div>
             </div>

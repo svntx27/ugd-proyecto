@@ -22,7 +22,7 @@ import {
     getGroupValue,
     type ReportGroupBy,
 } from "@/hooks/useDoctorandosReport";
-import { TableEmptyState } from "@/components/common/TableEmptyState";
+import { Button } from "@/components/ui/button";
 
 export interface ReportResultsTableProps {
     loading: boolean;
@@ -77,7 +77,7 @@ export function ReportResultsTable({
 }: ReportResultsTableProps) {
     if (loading) {
         return (
-            <div className="bg-card border border-border rounded-2xl sm:rounded-3xl p-12 text-center shadow-xs">
+            <div className="py-12 text-center bg-card rounded-b-2xl">
                 <div className="inline-flex items-center gap-2.5 text-primary font-medium text-xs sm:text-sm">
                     <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
                     <span>Cargando padrón consolidado de doctorandos...</span>
@@ -88,17 +88,30 @@ export function ReportResultsTable({
 
     if (filteredRows.length === 0) {
         return (
-            <TableEmptyState
-                icon={FileSpreadsheet}
-                title="No se encontraron doctorandos para este criterio"
-                description={
-                    hasActiveFilters
+            <div className="py-12 px-6 text-center bg-card rounded-b-2xl space-y-3">
+                <div className="w-11 h-11 rounded-xl bg-surface-subtle text-muted-foreground flex items-center justify-center mx-auto">
+                    <FileSpreadsheet className="w-5 h-5" />
+                </div>
+                <h3 className="text-sm sm:text-base font-bold text-foreground">
+                    No se encontraron doctorandos para este criterio
+                </h3>
+                <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                    {hasActiveFilters
                         ? "Prueba ajustando o limpiando los filtros aplicados para ampliar el listado."
-                        : "Aún no existen registros de doctorandos disponibles para reportería."
-                }
-                actionText={hasActiveFilters ? "Restablecer filtros" : undefined}
-                onAction={hasActiveFilters ? onResetFilters : undefined}
-            />
+                        : "Aún no existen registros de doctorandos disponibles para reportería."}
+                </p>
+                {hasActiveFilters && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={onResetFilters}
+                        className="rounded-xl mt-2 text-xs cursor-pointer"
+                    >
+                        Restablecer filtros
+                    </Button>
+                )}
+            </div>
         );
     }
 
@@ -106,18 +119,18 @@ export function ReportResultsTable({
     const endItem = Math.min(currentPage * pageSize, filteredRows.length);
 
     return (
-        <div className="bg-card rounded-2xl sm:rounded-3xl border border-border shadow-xs overflow-hidden">
+        <div className="bg-card rounded-b-2xl">
             {/* 1. Vista Desktop (Tabla) */}
             <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="border-b border-border bg-surface-subtle/70 text-[11px] font-bold text-foreground-muted uppercase tracking-wider">
-                            <th className="py-3.5 px-5">Estudiante Doctorando</th>
-                            <th className="py-3.5 px-4">Facultad / Carrera UCE</th>
-                            <th className="py-3.5 px-4">Universidad / País Destino</th>
-                            <th className="py-3.5 px-4">Financiamiento</th>
-                            <th className="py-3.5 px-4 text-center">Expediente</th>
-                            <th className="py-3.5 px-5 text-right">Ficha</th>
+                        <tr className="border-b border-border bg-surface-subtle/70 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                            <th className="py-3 px-5">Estudiante Doctorando</th>
+                            <th className="py-3 px-4">Facultad / Carrera UCE</th>
+                            <th className="py-3 px-4">Universidad / País Destino</th>
+                            <th className="py-3 px-4">Financiamiento</th>
+                            <th className="py-3 px-4 text-center">Expediente</th>
+                            <th className="py-3 px-5 text-right">Ficha</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle text-sm text-foreground">
@@ -152,9 +165,9 @@ export function ReportResultsTable({
                                         </tr>
                                     )}
 
-                                    <tr className="hover:bg-background/80 transition-colors group">
+                                    <tr className="hover:bg-surface-subtle/50 transition-colors group">
                                         {/* Estudiante */}
-                                        <td className="py-3.5 px-5">
+                                        <td className="py-3 px-5">
                                             <div
                                                 onClick={() =>
                                                     onOpenStudentProfile(row.profileId)
@@ -301,7 +314,7 @@ export function ReportResultsTable({
                                 </div>
                             )}
 
-                            <div className="p-4 space-y-2.5 hover:bg-background/60 transition-colors">
+                            <div className="p-4 space-y-2.5 hover:bg-surface-subtle/50 transition-colors">
                                 <div className="flex items-start justify-between gap-2">
                                     <div
                                         onClick={() => onOpenStudentProfile(row.profileId)}
@@ -364,8 +377,8 @@ export function ReportResultsTable({
                 })}
             </div>
 
-            {/* 3. Pie de Paginación (Control Vertical + Selector de filas) */}
-            <div className="px-4 sm:px-6 py-3.5 border-t border-border bg-surface-subtle/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+            {/* 3. Pie de Paginación integrado */}
+            <div className="px-4 sm:px-5 py-3 border-t border-border bg-surface-subtle/40 rounded-b-2xl flex flex-col sm:flex-row items-center justify-between gap-3">
                 <p className="text-xs text-muted-foreground tabular-nums">
                     Mostrando{" "}
                     <strong className="text-foreground">

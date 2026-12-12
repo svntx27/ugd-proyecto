@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Appointment, Representative } from "@/services/appointment.service";
+import { parseMotivoCita } from "@/lib/motivos-cita";
 
 export interface SlotOption {
     value: string;
@@ -77,6 +78,8 @@ export function CitaRescheduleModal({
 
     if (!appointment) return null;
 
+    const motivo = parseMotivoCita(appointment.materia);
+
     const handleSubmit = () => {
         if (!newDate || !newSlot) return;
         onConfirm(newDate, newSlot, newRepId);
@@ -107,9 +110,14 @@ export function CitaRescheduleModal({
                             Turno Programado Actual
                         </span>
                         <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
+                            <div className="min-w-0 space-y-0.5" title={appointment.materia}>
+                                {motivo.hasCategoria && motivo.categoria && (
+                                    <span className="inline-block max-w-full truncate px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-accent text-accent-foreground border border-border-strong">
+                                        {motivo.categoria}
+                                    </span>
+                                )}
                                 <p className="text-xs sm:text-sm font-bold text-foreground truncate">
-                                    {appointment.materia}
+                                    {motivo.detalle || appointment.materia}
                                 </p>
                                 <p className="text-xs text-foreground-muted truncate mt-0.5">
                                     {appointment.usuario_nombre || appointment.user_nombre || "Estudiante"} •{" "}

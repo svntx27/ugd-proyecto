@@ -2,9 +2,11 @@
 
 import React from "react";
 import { History, CheckCircle2, Clock, User, Plus } from "lucide-react";
-import { Appointment } from "@/services/appointment.service";
+import { Appointment, Representative } from "@/services/appointment.service";
 import { getAppointmentStatusMeta } from "@/lib/appointment-status.helper";
 import { getCurrentSlot } from "@/lib/schedule.helper";
+import { parseMotivoCita } from "@/lib/motivos-cita";
+import { getAppointmentRoleMeta } from "@/lib/role-badge.helper";
 
 export interface CalendarDayTimelineProps {
     isToday: boolean;
@@ -23,6 +25,7 @@ export interface CalendarDayTimelineProps {
     currentViewDate: Date;
     slotInterval?: number;
     endHour?: string;
+    representativesById?: Map<string, Representative>;
 }
 
 export function CalendarDayTimeline({
@@ -42,38 +45,40 @@ export function CalendarDayTimeline({
     currentViewDate,
     slotInterval = 30,
     endHour = "16:00",
+    representativesById,
 }: CalendarDayTimelineProps) {
     return (
-        <div className="flex-1 border border-border rounded-xl sm:rounded-2xl overflow-hidden bg-card flex flex-col shadow-2xs relative">
-            <div className="overflow-y-auto flex-1 p-2 sm:p-4 divide-y divide-border-subtle space-y-1 relative no-scrollbar">
-                {/* Aviso de Franjas Transcurridas en Hoy */}
-                {isToday && pastSlotsCount > 0 && (
-                    <div className="mb-2.5 px-3 py-1.5 bg-surface-subtle border border-border rounded-xl flex items-center justify-between text-xs text-foreground-muted shadow-2xs">
-                        <div className="flex items-center gap-2">
-                            <History className="w-3.5 h-3.5 text-primary" />
-                            <span>
-                                {showPastTodaySlots
-                                    ? "Mostrando todas las franjas de hoy (incluyendo turnos transcurridos)"
-                                    : `${pastSlotsCount} ${
-                                          pastSlotsCount === 1
-                                              ? "franja anterior oculta"
-                                              : "franjas anteriores ocultas"
-                                      } por haber transcurrido`}
-                            </span>
-                        </div>
-                        <button
-                            onClick={onToggleShowPastSlots}
-                            className="font-semibold text-xs text-primary hover:text-primary-deep-hover hover:underline cursor-pointer shrink-0 transition-colors"
-                        >
-                            {showPastTodaySlots ? "Ocultar transcurridas" : "Ver transcurridas"}
-                        </button>
+        <div className="flex-1 overflow-hidden bg-card flex flex-col relative">
+            {/* Aviso plano de Franjas Transcurridas en Hoy */}
+            {isToday && pastSlotsCount > 0 && (
+                <div className="px-4 sm:px-5 py-2 bg-surface-subtle/50 border-b border-border-subtle flex items-center justify-between gap-3 text-xs text-foreground-muted">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <History className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <span className="truncate">
+                            {showPastTodaySlots
+                                ? "Mostrando todas las franjas de hoy (incluyendo turnos transcurridos)"
+                                : `${pastSlotsCount} ${
+                                      pastSlotsCount === 1
+                                          ? "franja anterior oculta"
+                                          : "franjas anteriores ocultas"
+                                  }`}
+                        </span>
                     </div>
-                )}
+                    <button
+                        type="button"
+                        onClick={onToggleShowPastSlots}
+                        className="font-semibold text-xs text-primary hover:text-primary-deep-hover hover:underline cursor-pointer shrink-0 transition-colors"
+                    >
+                        {showPastTodaySlots ? "Ocultar transcurridas" : "Ver transcurridas"}
+                    </button>
+                </div>
+            )}
 
+            <div className="overflow-y-auto flex-1 divide-y divide-border-subtle relative no-scrollbar">
                 {isToday && baseTimeSlots.length === 0 ? (
-                    <div className="py-12 px-4 text-center flex flex-col items-center justify-center space-y-3 my-auto">
-                        <div className="w-12 h-12 rounded-2xl bg-accent border border-border-strong flex items-center justify-center text-primary-deep">
-                            <CheckCircle2 className="w-6 h-6 text-primary" />
+                    <div className="py-16 px-4 text-center flex flex-col items-center justify-center space-y-3 my-auto">
+                        <div className="w-11 h-11 rounded-xl bg-accent flex items-center justify-center text-primary-deep">
+                            <CheckCircle2 className="w-5 h-5 text-primary" />
                         </div>
                         <div>
                             <h4 className="font-bold text-foreground text-sm sm:text-base">
@@ -85,26 +90,29 @@ export function CalendarDayTimeline({
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                             <button
+                                type="button"
                                 onClick={onToggleShowPastSlots}
-                                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-card hover:bg-surface-hover text-accent-foreground border border-border shadow-2xs transition-colors cursor-pointer"
+                                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-surface-subtle hover:bg-surface-hover text-foreground-soft transition-colors cursor-pointer"
                             >
                                 Ver citas de hoy ({dayAppointmentsCount})
                             </button>
                             <button
+                                type="button"
                                 onClick={onNextDay}
-                                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary-deep hover:bg-primary-deep-hover text-white shadow-2xs transition-colors cursor-pointer"
+                                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-primary-deep hover:bg-primary-deep-hover text-white transition-colors cursor-pointer"
                             >
                                 Ver agenda de mañana →
                             </button>
                         </div>
                     </div>
                 ) : filteredTimeSlots.length === 0 ? (
-                    <div className="py-10 text-center text-muted-foreground">
-                        <Clock className="w-8 h-8 text-muted-subtle mx-auto mb-2 opacity-50" />
+                    <div className="py-14 text-center text-muted-foreground">
+                        <Clock className="w-7 h-7 text-muted-subtle mx-auto mb-2 opacity-60" />
                         <p className="text-xs sm:text-sm font-medium">
                             No hay citas agendadas con el filtro seleccionado
                         </p>
                         <button
+                            type="button"
                             onClick={onResetShiftFilter}
                             className="mt-2.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
                         >
@@ -123,14 +131,29 @@ export function CalendarDayTimeline({
                         return (
                             <div
                                 key={slot}
-                                className={`py-2 sm:py-2.5 flex items-start gap-2.5 sm:gap-4 transition-colors group rounded-xl px-1.5 sm:px-2 ${
-                                    isCurrentHourSlot ? "bg-accent/25" : "hover:bg-surface-subtle"
+                                onClick={() => {
+                                    if (!hasAppointments) {
+                                        onOpenModal(currentViewDate, slot);
+                                    }
+                                }}
+                                className={`px-4 sm:px-5 py-2.5 flex items-start gap-3 sm:gap-5 transition-colors group/slot ${
+                                    isCurrentHourSlot
+                                        ? "bg-accent/20"
+                                        : !hasAppointments
+                                        ? "hover:bg-surface-subtle/60 cursor-pointer"
+                                        : ""
                                 }`}
                             >
-                                {/* Columna de Hora Fija */}
-                                <div className="w-14 sm:w-20 shrink-0 flex flex-col items-start pt-1">
-                                    <div className="flex items-center gap-1">
-                                        <span className="font-mono font-bold text-xs sm:text-sm text-foreground">
+                                {/* Columna de Hora Limpia */}
+                                <div className="w-14 sm:w-16 shrink-0 flex flex-col items-start pt-0.5 select-none">
+                                    <div className="flex items-center gap-1.5">
+                                        <span
+                                            className={`font-mono font-semibold text-xs sm:text-sm ${
+                                                hasAppointments || isCurrentHourSlot
+                                                    ? "text-foreground"
+                                                    : "text-muted-foreground"
+                                            }`}
+                                        >
                                             {slot}
                                         </span>
                                         {isCurrentHourSlot && (
@@ -140,13 +163,9 @@ export function CalendarDayTimeline({
                                             />
                                         )}
                                     </div>
-                                    {isCurrentHourSlot ? (
-                                        <span className="text-[9px] font-bold text-primary-deep bg-accent px-1 py-0.2 rounded-md font-mono mt-0.5">
-                                            En curso
-                                        </span>
-                                    ) : (
-                                        <span className="text-[9px] sm:text-[10px] text-muted-subtle font-mono hidden xs:inline">
-                                            {slotInterval} min
+                                    {isCurrentHourSlot && (
+                                        <span className="text-[9px] font-bold text-primary-deep uppercase tracking-wider mt-0.5">
+                                            Ahora
                                         </span>
                                     )}
                                 </div>
@@ -154,22 +173,29 @@ export function CalendarDayTimeline({
                                 {/* Columna de Contenido */}
                                 <div className="flex-1 min-w-0">
                                     {hasAppointments ? (
-                                        <div className="space-y-1.5">
+                                        <div className="space-y-2">
                                             {appointmentsInSlot.map((app) => {
                                                 const statusMeta = getAppointmentStatusMeta(app.estado);
+                                                const roleMeta = getAppointmentRoleMeta(app, representativesById);
+                                                const motivo = parseMotivoCita(app.materia);
                                                 return (
                                                     <div
                                                         key={app.id}
                                                         onClick={() => onOpenViewModal(app)}
-                                                        className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-card hover:bg-accent/60 border-l-4 ${statusMeta.borderClass} border border-border hover:border-border-strong transition-all cursor-pointer shadow-2xs hover:shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 group/card`}
+                                                        className={`px-3.5 py-2.5 rounded-xl bg-surface-subtle/60 hover:bg-accent/50 border-l-4 ${roleMeta.leftBorderClass} transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 group/card`}
                                                     >
                                                         <div className="space-y-1 min-w-0 flex-1">
-                                                            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                                                                <h4 className="font-bold text-foreground text-xs sm:text-sm truncate">
-                                                                    {app.materia}
-                                                                </h4>
+                                                            <div className="flex items-center gap-2 flex-wrap">
+                                                                {motivo.hasCategoria && motivo.categoria && (
+                                                                    <span
+                                                                        className="inline-block max-w-full truncate px-1.5 py-0.5 rounded text-[10px] font-semibold bg-card text-muted-foreground border border-border-subtle"
+                                                                        title={motivo.categoria}
+                                                                    >
+                                                                        {motivo.categoria}
+                                                                    </span>
+                                                                )}
                                                                 <span
-                                                                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold border shrink-0 ${statusMeta.badgeClass}`}
+                                                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${statusMeta.badgeClass}`}
                                                                 >
                                                                     <span
                                                                         className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`}
@@ -178,30 +204,44 @@ export function CalendarDayTimeline({
                                                                 </span>
                                                             </div>
 
-                                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs text-muted-foreground">
-                                                                <span className="flex items-center gap-1 text-foreground-soft font-medium">
-                                                                    <User className="w-3 h-3 text-primary" />
-                                                                    <span className="truncate max-w-[130px] sm:max-w-none">
+                                                            <h4
+                                                                className="font-semibold text-foreground text-xs sm:text-sm leading-snug line-clamp-2"
+                                                                title={app.materia}
+                                                            >
+                                                                {motivo.detalle || app.materia}
+                                                            </h4>
+
+                                                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs text-muted-foreground">
+                                                                <span className="inline-flex items-center gap-1 text-foreground-soft font-medium min-w-0">
+                                                                    <User className="w-3 h-3 text-muted-subtle shrink-0" />
+                                                                    <span className="truncate max-w-[160px] sm:max-w-none">
                                                                         {app.usuario_nombre || "Doctorando"}
                                                                     </span>
                                                                 </span>
-                                                                <span className="text-border-strong">•</span>
-                                                                <span className="truncate max-w-[140px] sm:max-w-none">
-                                                                    {app.representative_nombre ||
-                                                                        `Rep: ${app.representative_id || app.lab_id}`}
+                                                                <span className="text-border-strong">·</span>
+                                                                <span
+                                                                    className={`inline-flex items-center gap-1.5 font-medium truncate max-w-[180px] sm:max-w-none ${roleMeta.textClass}`}
+                                                                    title={roleMeta.label}
+                                                                >
+                                                                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${roleMeta.dotClass}`} />
+                                                                    <span className="truncate">
+                                                                        {app.representative_nombre ||
+                                                                            `Rep: ${app.representative_id || app.lab_id}`}
+                                                                    </span>
                                                                 </span>
                                                             </div>
                                                         </div>
 
-                                                        <div className="flex items-center justify-end sm:justify-start shrink-0">
+                                                        <div className="flex items-center justify-end shrink-0">
                                                             <button
+                                                                type="button"
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
                                                                     onOpenViewModal(app);
                                                                 }}
-                                                                className="w-full sm:w-auto px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold bg-card hover:bg-surface-hover text-accent-foreground border border-border shadow-2xs transition-colors cursor-pointer text-center"
+                                                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-foreground-muted group-hover/card:text-primary group-hover/card:bg-card transition-colors cursor-pointer"
                                                             >
-                                                                Ver Detalles
+                                                                Ver detalles
                                                             </button>
                                                         </div>
                                                     </div>
@@ -209,20 +249,13 @@ export function CalendarDayTimeline({
                                             })}
                                         </div>
                                     ) : (
-                                        /* Slot Disponible */
-                                        <div
-                                            onClick={() => onOpenModal(currentViewDate, slot)}
-                                            className="border border-dashed border-border hover:border-border-strong hover:bg-accent/40 rounded-xl p-2 sm:p-2.5 flex items-center justify-between gap-2 text-xs transition-all cursor-pointer group/slot text-muted-subtle hover:text-primary-deep"
-                                        >
-                                            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-border-strong group-hover/slot:bg-primary transition-colors shrink-0" />
-                                                <span className="font-medium text-[11px] sm:text-xs truncate">
-                                                    Disponible
-                                                </span>
-                                            </div>
-
-                                            <span className="opacity-100 sm:opacity-0 sm:group-hover/slot:opacity-100 transition-opacity font-semibold text-primary flex items-center gap-1 text-[11px] sm:text-xs shrink-0">
-                                                <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                                        /* Fila Disponible Limpia (acción discreta al hacer hover) */
+                                        <div className="min-h-[28px] flex items-center justify-between gap-2 text-xs">
+                                            <span className="text-[11px] text-muted-subtle/60 group-hover/slot:text-muted-foreground transition-colors">
+                                                Disponible
+                                            </span>
+                                            <span className="opacity-100 sm:opacity-0 sm:group-hover/slot:opacity-100 transition-opacity font-semibold text-primary inline-flex items-center gap-1 text-[11px] shrink-0">
+                                                <Plus className="w-3.5 h-3.5" />
                                                 <span>Agendar</span>
                                             </span>
                                         </div>

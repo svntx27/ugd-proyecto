@@ -26,7 +26,7 @@ export default function CalendarioPage() {
   }
 
   return (
-    <div className="flex flex-col xl:flex-row gap-6 w-full min-h-[calc(100vh-6rem)] pb-8">
+    <div className="w-full min-h-[calc(100vh-6rem)] bg-card border border-border rounded-2xl overflow-hidden flex flex-col lg:flex-row">
       <MainCalendar
         currentViewDate={currentViewDate}
         setCurrentViewDate={setCurrentViewDate}
